@@ -99,7 +99,9 @@ The POST request currently waits for the LangGraph invocation to finish. It retu
 
 - Search records are stored in an in-process dictionary. They disappear when the API process restarts and are not shared across multiple instances/workers.
 - The search endpoint is synchronous from the client's perspective; durable background jobs and real progress events are not implemented yet.
-- The deals endpoint currently returns an empty `deals` array. The graph's readable report is returned separately as `answer`; structured deal extraction and deterministic price calculations are a later roadmap milestone.
+- The backend extracts conservative retailer-row candidates from the LangGraph Markdown comparison table and returns them in both the search response and deals endpoint. These are **candidates, not verified offers**: row values and source URLs remain unverified until page-reader evidence is explicitly mapped to each field.
+- The parser never promotes a reported discount into a verified unconditional discount, and it keeps reported stock/delivery text separate from the availability enum. Standard payable price and Value Score remain null until all required inputs have verified field-level evidence from permitted direct sources.
+- Conditional and unverified discounts remain separate offer records and are never subtracted from the standard payable price.
 - Agent output checks are heuristic. A report with warnings must be treated as partial, and manual live checks are still needed to confirm the configured Tavily and URL-reading tools return usable evidence.
 - The API does not guarantee retailer coverage, checkout price, stock or local-store inventory.
 
