@@ -65,21 +65,33 @@ def _parse_money(value: str) -> Decimal | None:
     lowered = clean.lower()
     if _is_missing(clean):
         return None
-    if "free" in lowered:
+
+    # Only an unconditional, unqualified free-shipping statement is zero.
+    if re.fullmatch(r"free(?:\s+(?:shipping|delivery))?", lowered.strip()):
         return Decimal("0")
 
-    match = re.search(
-        r"(?<![A-Za-z0-9])(?:₹\s*|INR\s*|Rs\.?\s*)?([0-9][0-9,]*(?:\.\d{1,2})?)",
-        clean,
-        flags=re.IGNORECASE,
-    )
-    if not match:
-        return None
-    try:
-        return Decimal(match.group(1).replace(",", ""))
-    except InvalidOperation:
+    # Ranges, starting prices and instalment amounts are not a single listed price.
+    if re.search(
+        r"\b(?:from|starting|onwards|per\s+month|monthly|emi|instalment|installment)\b|/\s*(?:month|mo|week|day)\b",
+        lowered,
+    ):
         return None
 
+    numeric_tokens = re.findall(r"(?<![A-Za-z])[0-9][0-9,]*(?:\.\d{1,2})?", clean)
+    if len(numeric_tokens) != 1:
+        return None
+
+    has_currency = bool(re.search(r"₹|\bINR\b|\bRs\.?\b", clean, re.IGNORECASE))
+    is_plain_number = bool(
+        re.fullmatch(r"\s*[0-9][0-9,]*(?:\.\d{1,2})?\s*", clean)
+    )
+    if not (has_currency or is_plain_number):
+        return None
+
+    try:
+        return Decimal(numeric_tokens[0].replace(",", ""))
+    except InvalidOperation:
+        return None
 
 def _parse_rating(value: str) -> Decimal | None:
     if _is_missing(value):
