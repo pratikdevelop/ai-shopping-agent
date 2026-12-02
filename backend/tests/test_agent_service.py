@@ -36,6 +36,9 @@ def test_research_prompt_uses_current_india_date_and_request_details() -> None:
     assert "Ujjain" in prompt
     assert "Madhya Pradesh" in prompt
     assert "Never invent prices" in prompt
+    assert "Mandatory fees" in prompt
+    assert "Exact product/variant" in prompt
+    assert "page reader actually inspects that URL" in prompt
 
 
 def test_extract_final_answer_skips_tool_call_only_assistant_message() -> None:
