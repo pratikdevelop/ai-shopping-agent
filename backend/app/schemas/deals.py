@@ -121,7 +121,7 @@ class Offer(EvidenceModel):
                 field_name for evidence in verified_evidence for field_name in evidence.field_supported
             }
             if not verified_evidence:
-                raise ValueError("A verified offer requires verified offer-terms or retailer-page evidence.")
+                raise ValueError("A verified offer requires source evidence from verified offer terms or a retailer page.")
             if self.discount_amount is not None and "discount_amount" not in verified_fields:
                 raise ValueError("A verified offer discount requires field-level source evidence.")
         if not self.is_conditional:
