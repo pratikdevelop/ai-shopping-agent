@@ -108,6 +108,16 @@ def test_missing_field_level_price_evidence_keeps_payable_price_unknown() -> Non
     assert deal.standard_payable_price is None
 
 
+def test_search_result_snippet_cannot_support_verified_price_or_value_score() -> None:
+    payload = _base_deal()
+    payload["source_evidence"][0]["source_type"] = "search_result"
+
+    deal = ShoppingDeal.model_validate(payload)
+
+    assert deal.standard_payable_price is None
+    assert deal.value_score is None
+
+
 def test_rejects_non_deterministic_or_inconsistent_payable_price() -> None:
     with pytest.raises(ValidationError, match="does not match"):
         ShoppingDeal.model_validate(_base_deal(standard_payable_price="47000.00"))
