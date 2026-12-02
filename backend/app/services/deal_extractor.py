@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Callable
+
+from pydantic import ValidationError
 
 from backend.app.schemas.deals import (
     Offer,
@@ -75,7 +77,7 @@ def _parse_money(value: str) -> Decimal | None:
         return None
     try:
         return Decimal(match.group(1).replace(",", ""))
-    except Exception:
+    except InvalidOperation:
         return None
 
 
@@ -87,7 +89,7 @@ def _parse_rating(value: str) -> Decimal | None:
         return None
     try:
         rating = Decimal(match.group(1))
-    except Exception:
+    except InvalidOperation:
         return None
     return rating if Decimal("0") <= rating <= Decimal("5") else None
 
@@ -195,7 +197,6 @@ def _extract_table_deals(
             rating = _parse_rating(rating_text)
             review_count = _parse_review_count(reviews_text)
             delivery_text = cell_at(delivery_column)
-            source_text = cell_at(source_column)
             product_url = _extract_url(cells[source_column]) if source_column is not None else None
 
             evidence_fields = ["product_url"] if product_url else []
@@ -211,8 +212,8 @@ def _extract_table_deals(
 
             source_evidence = []
             if product_url:
-                source_evidence.append(
-                    SourceEvidence(
+                try:
+                    evidence = SourceEvidence(
                         source_name=retailer_name,
                         source_type=SourceType.OTHER,
                         url=product_url,
@@ -224,7 +225,11 @@ def _extract_table_deals(
                         ),
                         verification_status=VerificationStatus.NOT_VERIFIED,
                     )
-                )
+                except ValidationError:
+                    # A malformed link must not abort the whole search result.
+                    product_url = None
+                else:
+                    source_evidence.append(evidence)
 
             reported_offers: list[Offer] = []
             discount_text = cell_at(discount_column)
