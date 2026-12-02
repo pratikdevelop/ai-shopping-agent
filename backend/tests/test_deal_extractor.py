@@ -34,7 +34,7 @@ def test_extracts_retailer_rows_but_keeps_reported_values_unverified() -> None:
     assert first.value_score is None
     assert first.availability_status == AvailabilityStatus.UNKNOWN
     assert first.availability_notes == "In stock, delivery by 8 Dec"
-    assert first.product_url == "https://retailer-a.example/product"
+    assert str(first.product_url) == "https://retailer-a.example/product"
     assert first.source_evidence[0].verification_status == VerificationStatus.NOT_VERIFIED
     assert first.offers[0].is_conditional is True
     assert "not independently verified" in first.offers[0].description.lower()
