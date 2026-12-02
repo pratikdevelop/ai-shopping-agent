@@ -73,6 +73,19 @@ def test_same_product_url_keeps_distinct_marketplace_sellers() -> None:
     assert {deal.seller_name for deal in deals} == {"Seller One", "Seller Two"}
 
 
+def test_conditional_free_shipping_is_not_treated_as_zero() -> None:
+    answer = """
+| Retailer | Product | Listed price | Shipping | Source link |
+|---|---|---|---|---|
+| Retailer A | Example Phone | ₹10,000 | Free shipping for Prime members | https://retailer-a.example/p |
+| Retailer B | Example Phone | ₹9,500 | Free shipping above ₹2,000 | https://retailer-b.example/p |
+"""
+    deals = extract_structured_deals(answer, REQUEST, CHECKED_AT)
+
+    assert deals[0].shipping_cost is None
+    assert deals[1].shipping_cost is None
+
+
 def test_multi_price_or_monthly_price_text_is_not_parsed_as_a_single_price() -> None:
     answer = """
 | Retailer | Product | Listed price | Source link |
