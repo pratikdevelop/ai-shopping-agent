@@ -224,9 +224,10 @@
                       <th scope="col">Retailer / seller</th>
                       <th scope="col">Product / variant</th>
                       <th scope="col">Reported listed price</th>
-                      <th scope="col">Shipping / fees</th>
+                      <th scope="col">Reported shipping / fees</th>
+                      <th scope="col">Reported discounts / offers</th>
                       <th scope="col">Payable price</th>
-                      <th scope="col">Rating / reviews</th>
+                      <th scope="col">Reported rating / reviews</th>
                       <th scope="col">Availability</th>
                       <th scope="col">Source</th>
                     </tr>
@@ -257,6 +258,19 @@
                             @if (deal.mandatory_fees !== null) { {{ deal.currency }} {{ deal.mandatory_fees }} }
                             @else { Not verified }
                           </small>
+                        </td>
+                        <td>
+                          @if (deal.unverified_discount_notes) {
+                            <span>Reported discount: {{ deal.unverified_discount_notes }}</span>
+                            <small>Not verified</small>
+                          }
+                          @for (offer of deal.offers; track offer.description) {
+                            <span>{{ offer.description }}</span>
+                            <small>Not verified</small>
+                          }
+                          @if (!deal.unverified_discount_notes && !deal.offers.length) {
+                            Not verified
+                          }
                         </td>
                         <td><strong>Not calculated</strong><small>Verified evidence required</small></td>
                         <td>
