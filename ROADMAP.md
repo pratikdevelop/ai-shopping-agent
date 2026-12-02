@@ -71,7 +71,7 @@ The following reflects the repository after the Vercel services configuration an
 | 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
-| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models and deterministic price derivation are implemented as the M1 foundation. Agent extraction, field-level evidence verification and exact-match guarantees are still missing. |
+| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, deterministic price derivation and the conditional Value Score rule are implemented as the M1 schema foundation. Agent extraction, field-level evidence verification and exact-match guarantees are still missing. |
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
@@ -119,10 +119,10 @@ Tasks:
 - [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
 - [x] Implement deterministic Decimal-based standard-price calculation. Unknown shipping, fees or discount components keep the standard payable price unknown; conditional offers are not subtracted.
 - [ ] Parse the agent output into the typed contract and retain source evidence for each extracted field.
-- [ ] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
-- [ ] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
-- [ ] Calculate Value Score only when rating and review count are both present and comparable.
-- [ ] Return structured deals through the API. Keep the readable answer as an explanation, not the only source of data.
+- [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
+- [x] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
+- [x] Calculate Value Score only when rating and review count are both present and comparable.
+- [ ] Return extracted structured deals through the API. Keep the readable answer as an explanation, not the only source of data; the endpoint is typed but currently receives no extracted deal records.
 
 **Acceptance criteria:** unit tests cover calculation edge cases, missing data, offer conditions, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema.
 
