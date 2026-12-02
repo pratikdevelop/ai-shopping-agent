@@ -1,6 +1,4 @@
 """API contract tests for the LangGraph-backed shopping endpoints."""
-
-import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.api.routes import shopping as shopping_routes
