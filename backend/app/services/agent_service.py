@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
+from backend.app.schemas.deals import ShoppingDeal
 from backend.app.schemas.shopping import ProductSearchRequest
+from backend.app.services.deal_extractor import extract_structured_deals
 
 logger = logging.getLogger(__name__)
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -250,8 +252,8 @@ async def _get_agent(app: FastAPI) -> Any:
 async def run_shopping_research(
     request: ProductSearchRequest,
     app: FastAPI,
-) -> tuple[str, list[str]]:
-    """Invoke LangGraph and return the answer plus evidence-quality warnings."""
+) -> tuple[str, list[str], list[ShoppingDeal]]:
+    """Invoke LangGraph and return the answer, warnings and extracted deal candidates."""
     research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
     agent = await _get_agent(app)
     prompt = build_research_prompt(request)
@@ -298,6 +300,28 @@ async def run_shopping_research(
             "A URL-reading tool call was observed, but no non-empty successful URL-reading result was found."
         )
 
+    try:
+        deals = extract_structured_deals(answer, request)
+    except Exception:
+        logger.exception("Could not safely extract structured deal rows from the agent report")
+        deals = []
+        warnings.append(
+            "The report could not be converted into structured retailer rows. "
+            "Review the readable answer; no structured deals are available."
+        )
+
+    if deals:
+        warnings.append(
+            f"{len(deals)} structured retailer row(s) were extracted from the agent report. "
+            "Their values remain unverified until each field is matched to direct source-page evidence; "
+            "standard payable prices and Value Scores are withheld."
+        )
+    else:
+        warnings.append(
+            "No supported retailer rows could be extracted from the comparison table. "
+            "The readable report is available, but structured deals are not."
+        )
+
     # Keep warnings unique while preserving their explanatory order.
     warnings = list(dict.fromkeys(warnings))
     if warnings:
@@ -306,4 +330,4 @@ async def run_shopping_research(
             warnings,
         )
 
-    return answer, warnings
+    return answer, warnings, deals
