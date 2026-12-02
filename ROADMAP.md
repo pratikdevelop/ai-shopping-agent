@@ -119,7 +119,7 @@ Tasks:
 - [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
 - [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
 - [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
-- [ ] Execute the focused schema tests in the project environment and the full backend test suite. An isolated harness run passed 20 focused schema tests with Python 3.13 and Pydantic 2.13.5; this is not a full repository test run.
+- [ ] Execute schema, extractor, agent-service and API tests in the full project environment, then run the complete backend suite. The last isolated schema-only harness run passed 20 tests with Python 3.13 and Pydantic 2.13.5; it did not exercise the repository integration or the later parser/API/UI wiring.
 - [x] Parse supported Markdown comparison-table rows into typed, explicitly unverified deal candidates; preserve row URLs as NOT_VERIFIED source evidence and never promote reported values to verified facts.
 - [ ] Map successful page-reader outputs to the exact product URL and fields they support; only then elevate field-level verification status.
 - [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
@@ -127,7 +127,7 @@ Tasks:
 - [x] Calculate Value Score only when rating and review count are both present and comparable.
 - [x] Return extracted structured deal candidates through both the search response and deals endpoint. Keep the readable answer as an explanation; values remain unverified until page evidence is linked.
 
-**Acceptance criteria:** unit tests cover calculation edge cases, missing data, offer conditions, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema.
+**Acceptance criteria:** unit tests cover calculation edge cases, missing/conditional data, ambiguous price cells, separate marketplace sellers, malformed rows/URLs, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema. The integration test confirms that a report-derived candidate remains explicitly unverified.
 
 ### Milestone M2 — Improve research coverage and graph reliability
 
@@ -231,7 +231,7 @@ A roadmap task is Done only when all applicable conditions are true:
 | 2 Dec 2026 | Created and merged the living roadmap. |
 | 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
 | 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
-| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; and typed deals propagation through the API registry and responses. A local isolated harness passed 20 schema tests; parser/API tests and the full project suite remain to be executed. |
+| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. The prior isolated harness passed 20 schema tests only; parser/API/service tests, Angular build and full project suite remain to be executed. |
 
 ## 8. Next action
 
