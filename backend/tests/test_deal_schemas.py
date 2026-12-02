@@ -137,7 +137,7 @@ def test_value_score_remains_unknown_when_inputs_are_missing(missing_field: str)
 
 
 def test_cannot_supply_value_score_when_inputs_are_missing() -> None:
-    with pytest.raises(ValidationError, match="requires both rating and review_count"):
+    with pytest.raises(ValidationError, match="requires verified rating and review_count evidence"):
         ShoppingDeal.model_validate(
             _base_deal(rating=None, value_score="1.2")
         )
