@@ -119,7 +119,7 @@ Tasks:
 - [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
 - [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
 - [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
-- [ ] Execute the focused schema tests in the project environment and the full backend test suite. An isolated harness run passed 19 focused schema tests with Python 3.13 and Pydantic 2.13.5; this is not a full repository test run.
+- [ ] Execute the focused schema tests in the project environment and the full backend test suite. An isolated harness run passed 20 focused schema tests with Python 3.13 and Pydantic 2.13.5; this is not a full repository test run.
 - [ ] Parse the agent output into the typed contract and retain source evidence for each extracted field.
 - [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
 - [x] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
