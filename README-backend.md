@@ -63,7 +63,7 @@ npm ci
 npm start
 ```
 
-Angular's `serve` target loads `proxy.conf.json`; browser requests to `/api/**` are proxied to `http://127.0.0.1:8000`. The Angular API client deliberately uses a relative `/api/v1/shopping` URL so the same-origin API path also works behind Vercel's public rewrite.
+Angular's `serve` target loads `proxy.conf.json`; browser requests to `/api/**` are proxied to `http://127.0.0.1:8000`. The Angular API client deliberately uses a relative `/api/v1/shopping` URL so the same-origin API path also works behind Vercel's public rewrite. The search result includes a candidate-only retailer table; the UI explicitly labels these report-derived values as unverified and displays no payable-price winner.
 
 Alternatively, start the API using `make api` from the repository root.
 
