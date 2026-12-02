@@ -123,7 +123,7 @@ def _extract_table_deals(
 ) -> list[ShoppingDeal]:
     lines = answer.splitlines()
     extracted: list[ShoppingDeal] = []
-    seen: set[tuple[str, str | None]] = set()
+    seen: set[tuple[str, str | None, str | None]] = set()
 
     for line_index in range(len(lines) - 1):
         if "|" not in lines[line_index] or "|" not in lines[line_index + 1]:
@@ -231,18 +231,12 @@ def _extract_table_deals(
                 else:
                     source_evidence.append(evidence)
 
-            reported_offers: list[Offer] = []
             discount_text = cell_at(discount_column)
-            if not _is_missing(discount_text):
-                reported_offers.append(
-                    Offer(
-                        offer_type=OfferType.OTHER,
-                        description=f"Reported discount (not independently verified): {discount_text}",
-                        is_conditional=True,
-                        verification_status=VerificationStatus.NOT_VERIFIED,
-                    )
-                )
+            unverified_discount_notes = (
+                discount_text if not _is_missing(discount_text) else None
+            )
 
+            reported_offers: list[Offer] = []
             conditional_text = cell_at(conditional_offers_column)
             if not _is_missing(conditional_text):
                 reported_offers.append(
@@ -258,7 +252,16 @@ def _extract_table_deals(
                 canonical_name=product_name,
                 condition=request.condition,
             )
-            dedupe_key = (retailer_name.lower(), product_url)
+            seller_name = (
+                cell_at(seller_column)
+                if seller_column is not None and not _is_missing(cell_at(seller_column))
+                else None
+            )
+            dedupe_key = (
+                retailer_name.lower(),
+                product_url,
+                seller_name.lower() if seller_name else None,
+            )
             if dedupe_key in seen:
                 continue
             seen.add(dedupe_key)
@@ -267,16 +270,13 @@ def _extract_table_deals(
                 ShoppingDeal(
                     product_identity=identity,
                     retailer_name=retailer_name,
-                    seller_name=(
-                        cell_at(seller_column)
-                        if seller_column is not None and not _is_missing(cell_at(seller_column))
-                        else None
-                    ),
+                    seller_name=seller_name,
                     product_url=product_url,
                     listed_price=listed_price,
                     currency=request.currency,
                     shipping_cost=shipping_cost,
                     mandatory_fees=mandatory_fees,
+                    unverified_discount_notes=unverified_discount_notes,
                     rating=rating,
                     review_count=review_count,
                     # Reported stock text is retained separately; availability stays unknown
