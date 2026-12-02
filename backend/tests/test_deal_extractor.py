@@ -28,6 +28,7 @@ def test_extracts_retailer_rows_but_keeps_reported_values_unverified() -> None:
     assert first.shipping_cost == Decimal("0")
     assert first.mandatory_fees == Decimal("100")
     assert first.verified_unconditional_discount is None
+    assert first.unverified_discount_notes == "₹2,000"
     assert first.standard_payable_price is None
     assert first.rating == Decimal("4.5")
     assert first.review_count == 1200
@@ -57,6 +58,32 @@ def test_free_shipping_is_zero_but_missing_shipping_stays_unknown() -> None:
 
     assert deals[0].shipping_cost == Decimal("0")
     assert deals[1].shipping_cost is None
+
+
+def test_same_product_url_keeps_distinct_marketplace_sellers() -> None:
+    answer = """
+| Retailer | Product | Listed price | Seller | Source link |
+|---|---|---|---|---|
+| Marketplace | Example Phone 128GB | ₹10,000 | Seller One | https://marketplace.example/p |
+| Marketplace | Example Phone 128GB | ₹10,000 | Seller Two | https://marketplace.example/p |
+"""
+    deals = extract_structured_deals(answer, REQUEST, CHECKED_AT)
+
+    assert len(deals) == 2
+    assert {deal.seller_name for deal in deals} == {"Seller One", "Seller Two"}
+
+
+def test_multi_price_or_monthly_price_text_is_not_parsed_as_a_single_price() -> None:
+    answer = """
+| Retailer | Product | Listed price | Source link |
+|---|---|---|---|
+| Retailer A | Example Phone | ₹10,000 - ₹12,000 | https://retailer-a.example/p |
+| Retailer B | Example Phone | From ₹999/month | https://retailer-b.example/p |
+"""
+    deals = extract_structured_deals(answer, REQUEST, CHECKED_AT)
+
+    assert deals[0].listed_price is None
+    assert deals[1].listed_price is None
 
 
 def test_returns_empty_list_when_no_supported_comparison_table_exists() -> None:
