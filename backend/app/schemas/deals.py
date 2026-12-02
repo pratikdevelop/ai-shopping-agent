@@ -149,6 +149,7 @@ class ShoppingDeal(EvidenceModel):
     availability_status: AvailabilityStatus = AvailabilityStatus.UNKNOWN
     local_store_status: LocalStoreStatus | None = None
     delivery_estimate: str | None = Field(default=None, max_length=300)
+    availability_notes: str | None = Field(default=None, max_length=500)
     warranty_details: str | None = Field(default=None, max_length=1000)
     return_policy: str | None = Field(default=None, max_length=1000)
     offers: list[Offer] = Field(default_factory=list, max_length=50)
