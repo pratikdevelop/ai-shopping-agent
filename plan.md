@@ -1,8 +1,10 @@
 # AI Shopping & Deal-Finder Agent — Product & Implementation Plan
 
-**Plan version:** 1.0  
-**Last updated:** 26 November 2026  
-**Project status:** Planning / implementation not yet started for the API and Angular UI
+**Plan version:** 1.1  
+**Last updated:** 2 December 2026  
+**Project status:** Active implementation; current delivery status and next actions are tracked in [ROADMAP.md](ROADMAP.md).
+
+> **Planning convention:** This file remains the product and architecture specification. ROADMAP.md is the authoritative living delivery tracker. Update roadmap statuses after each implementation/review session; update this specification when product requirements or architectural decisions change.
 
 ---
 
@@ -845,21 +847,13 @@ The first release will **not**:
 
 ---
 
-## 16. Immediate Next Steps
+## 16. Delivery Tracking and Immediate Next Steps
 
-Work through these in order; do not start all phases simultaneously.
+The execution order, implementation status, current milestone, blockers, acceptance criteria, and development log are maintained in [ROADMAP.md](ROADMAP.md). Use that file as the live task tracker instead of treating this original planning checklist as current status.
 
-- [ ] Review the existing repository and create a clean Git checkpoint.
-- [ ] Confirm the existing CLI and provider setup still work.
-- [ ] Fix the tool-name debug indentation and capture the full list.
-- [ ] Verify an actual Tavily search invocation and inspect its returned evidence.
-- [ ] Add the FastAPI backend skeleton and health endpoint.
-- [ ] Test the backend locally before creating the frontend.
-- [ ] Create the Angular 22 application and its initial dashboard/search page.
-- [ ] Connect the search form to the FastAPI API.
-- [ ] Integrate the existing LangGraph agent after the basic API/UI flow works.
+The current implementation has moved beyond the original placeholder milestone: FastAPI now invokes the existing LangGraph agent, and the Angular 22 search interface is connected to the API. The next milestone is to stabilize and verify this existing vertical slice, align the Angular API URL with its development proxy, update backend tests and documentation to match the graph-backed implementation, and verify real Tavily and URL-reading tool results.
 
-**Current immediate milestone:** a locally running FastAPI server and Angular 22 interface where a user can submit a product search and see a valid API response. The response can initially be a clearly labelled placeholder; live shopping research is integrated in the following milestone.
+Do not restart the project from a placeholder API, replace the existing agent, or begin persistence/price tracking ahead of the dependencies in ROADMAP.md.
 
 ---
 
