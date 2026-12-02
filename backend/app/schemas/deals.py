@@ -143,6 +143,7 @@ class ShoppingDeal(EvidenceModel):
     shipping_cost: Decimal | None = Field(default=None, ge=0)
     mandatory_fees: Decimal | None = Field(default=None, ge=0)
     verified_unconditional_discount: Decimal | None = Field(default=None, ge=0)
+    unverified_discount_notes: str | None = Field(default=None, max_length=500)
     standard_payable_price: Decimal | None = Field(default=None, ge=0)
     rating: Decimal | None = Field(default=None, ge=0, le=5)
     review_count: int | None = Field(default=None, ge=0)
