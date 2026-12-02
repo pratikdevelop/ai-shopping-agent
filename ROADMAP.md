@@ -71,7 +71,7 @@ The following reflects the repository after the Vercel services configuration an
 | 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
-| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, deterministic price derivation and the conditional Value Score rule are implemented as the M1 schema foundation. Agent extraction, field-level evidence verification and exact-match guarantees are still missing. |
+| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, verified-source-gated price derivation and the conditional Value Score rule are implemented as the M1 schema foundation. Search-result snippets alone cannot support calculated metrics. Agent extraction, field-level evidence verification and exact-match guarantees are still missing. |
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
@@ -117,7 +117,9 @@ Tasks:
 - [x] Add typed schemas for ProductIdentity, SourceEvidence, Offer, ShoppingDeal and ShoppingSearchResult, based on plan.md.
 - [x] Represent verification and availability explicitly (verified, partially verified, not verified, unavailable; in stock, out of stock, unknown; store listed versus stock confirmed).
 - [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
-- [x] Implement deterministic Decimal-based standard-price calculation. Unknown shipping, fees or discount components keep the standard payable price unknown; conditional offers are not subtracted.
+- [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
+- [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
+- [ ] Execute the focused schema tests in the project environment and the full backend test suite. An isolated harness run passed 19 focused schema tests with Python 3.13 and Pydantic 2.13.5; this is not a full repository test run.
 - [ ] Parse the agent output into the typed contract and retain source evidence for each extracted field.
 - [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
 - [x] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
