@@ -1,0 +1,229 @@
+# AI Shopping & Deal-Finder Agent — Living Development Roadmap
+
+**Roadmap version:** 1.0  
+**Last reviewed:** 2 December 2026  
+**Delivery status:** MVP foundation exists; the end-to-end research experience needs stabilization and evidence-quality work.  
+**Primary market:** India  
+**Frontend:** Angular 22  
+**Backend:** FastAPI  
+**Research engine:** Existing LangGraph / DeepAgents shopping agent
+
+## 1. How to use this roadmap
+
+This is the project's **authoritative delivery tracker**. Use it to decide what to implement next, understand what is already present, and record progress across development sessions.
+
+- **ROADMAP.md:** current phase status, priorities, milestones, acceptance criteria, blockers and delivery decisions.
+- **plan.md:** detailed product requirements, target user experience, data-model requirements, architecture principles, security requirements and long-term scope.
+- **Repository code and tests:** the final authority for what is actually implemented. A plan item is not complete just because it appears in code; its acceptance checks must pass.
+
+At the start of each development task, inspect this roadmap and the relevant code. Work on the highest-priority unfinished item without skipping dependencies. After implementation, update this file with the new status, test evidence, remaining work and next priority. Do not mark work complete based only on a successful-looking UI or an LLM response.
+
+## 2. Product direction
+
+Build an India-first shopping research application that helps people find the exact product variant, compare credible online retailers and local stores, understand offer eligibility, and make purchase decisions using current, traceable evidence.
+
+The application has three cooperating parts:
+
+1. **Angular 22 frontend** for search, progress, comparison, product details and later saved searches and price watches.
+2. **FastAPI backend** for request validation, API contracts, search lifecycle, persistence and orchestration.
+3. **LangGraph shopping engine** for query understanding, live source discovery, page inspection, extraction, exact-variant matching, offer validation and recommendations.
+
+Keep the existing Python agent, Fleet export, skills and CLI. The production web application should use the independent FastAPI backend; the Fleet deployment/export remains useful for experimentation and workflow reference. Do not replace the agent or restructure the repository without a concrete technical reason.
+
+### Product rules that must not regress
+
+- Evidence first: never invent prices, stock, sellers, ratings, reviews, delivery, offers, showroom details or URLs.
+- Match exact model, generation, storage, RAM, colour, condition and other material attributes. Keep non-identical variants separate.
+- Show listed price, shipping, mandatory fees and verified unconditional discounts separately.
+- Keep bank/card, coupon, cashback, exchange, wallet and EMI benefits conditional unless eligibility and terms are verified.
+- Calculate the standard payable price only when the required components are known. Use Decimal/deterministic Python calculations, not LLM arithmetic.
+- Attach source URLs and check timestamps to important facts. Mark missing or conflicting evidence explicitly.
+- A search listing or store directory entry is not proof of local stock or a confirmed quotation.
+- If search or page-reading tools fail, return a partial result with a clear warning. Never fill gaps from memory.
+- Do not display demo data as live research.
+- Do not place orders, handle retailer payments, bypass logins/CAPTCHAs/paywalls, or evade anti-bot controls.
+
+## 3. Current repository baseline
+
+The following reflects the repository inspection on 2 December 2026. It is a static code review; no backend test suite, Angular build or live retailer search was run as part of this roadmap update.
+
+| Area | Current implementation | Remaining gap |
+|---|---|---|
+| Python agent | Root agent.py builds the Deep Agent from Fleet components, provider configuration and custom tools. CLI remains present. | Re-run CLI/provider checks and verify actual tool execution in the current environment. |
+| Fleet and skills | fleet/ export, shopping-deal-finder skill files and custom_skills/ are present. | Keep these as maintained workflow references; verify each configured MCP tool can be called, not merely loaded. |
+| Provider setup | model_provider.py supports NVIDIA and Groq configuration. | Recheck provider compatibility, output limits and errors through repeatable tests. |
+| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. | API tests still assert the old placeholder behavior and need to be aligned with the LangGraph-backed implementation. |
+| LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. | Repeat end-to-end tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
+| Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. | These checks are heuristic; results are still free-form text, without a typed evidence-backed deal payload or deterministic price calculations. |
+| Angular application | Angular 22 app shell, search form, validation, error state and raw agent-answer display are present under ai-shopping-agen/. | Structured deal cards/table, source links, verification labels and real progress events are not yet implemented. |
+| Angular API connection | ShoppingApi submits search requests; proxy.conf.json exists. | Service currently hardcodes localhost:8000 while the proxy targets 127.0.0.1:8000; make the frontend use a same-origin /api path and ensure the dev server actually loads the proxy. |
+| Search lifecycle | POST, status lookup and deals lookup routes exist. The registry is process-local and the POST waits for the agent response. | No durable background worker, live progress polling or persistence. The deals endpoint currently returns an empty structured deals list. |
+| Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. | A root __pycache__/ directory is already tracked; README-backend.md still describes the old placeholder-only backend. |
+| Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
+
+### Phase status
+
+| Original plan phase | Status | Current assessment |
+|---|---|---|
+| 0 — Project baseline and safety | **Mostly complete; verify** | Core files and exclusions exist. Remove tracked bytecode and re-run CLI/provider/tool checks. |
+| 1 — Basic FastAPI backend | **Implemented; tests/docs drift** | Health, shopping routes, schemas and registry exist. Tests and backend documentation still describe the previous placeholder stage. |
+| 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
+| 3 — Angular/FastAPI connection | **Partially implemented** | Search submission and response rendering exist. API URL/proxy mismatch and lack of asynchronous polling remain. |
+| 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
+| 5 — Reliable shopping research | **In progress** | Prompt and heuristic validation exist, but structured source-backed deals, exact-match guarantees and price calculations are missing. |
+| 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
+| 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
+| 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
+| 9 — Production hardening and deployment | **Not started / foundational controls only** | Basic CORS and secret-file ignore rules exist; durable workers, rate limits, SSRF controls, auth, CI and operations are outstanding. |
+
+## 4. Delivery priorities
+
+Work in this order. Do not start account systems, price tracking or infrastructure complexity while the core shopping search still has unreliable evidence or broken integration.
+
+### Milestone M0 — Stabilize the current vertical slice
+
+**Priority:** P0 — next milestone  
+**Goal:** make the existing Angular 22 → FastAPI → LangGraph flow predictable, testable and accurately documented without replacing its architecture.
+
+Tasks:
+
+- [ ] Remove already tracked Python bytecode/cache files from Git. Keep the existing .gitignore rules.
+- [ ] Replace stale placeholder assertions in backend/tests/test_api.py with tests for the current graph-backed API. Mock the graph service in API tests so tests do not need provider credentials or live search.
+- [ ] Cover completed, partial and failed search responses; verify warning propagation, status lookup, deals lookup, invalid requests and unknown search IDs.
+- [ ] Add focused tests for agent_service.py prompt date, final-answer extraction, output validation and tool-call/result detection.
+- [ ] Change the Angular API client to use the relative /api/v1/shopping path. Configure the Angular development server to load proxy.conf.json; keep the backend host consistent.
+- [ ] Keep UI status messages truthful. Do not show progress stages as complete unless the backend reports them.
+- [ ] Rewrite README-backend.md to describe the actual LangGraph-backed API, current synchronous behavior, in-memory registry limitation, setup commands and required environment variables without exposing secrets.
+- [ ] Verify the CLI, FastAPI tests, health endpoint, Angular production build and frontend-to-backend request.
+- [ ] Run a real manual research check and inspect traces/logs to confirm that Tavily and the URL reader were actually called and returned usable content.
+
+**Acceptance criteria:**
+
+1. Backend tests pass without live provider credentials by mocking the graph boundary.
+2. API tests assert the current LangGraph mode and real completed/partial/failed behavior, not placeholder responses.
+3. Angular uses the configured same-origin API path; the development proxy is demonstrably active.
+4. Angular production build succeeds.
+5. A manual end-to-end search reaches LangGraph, produces observable tool calls/results and returns either a source-backed report or an honest partial result.
+6. Tool failures, short/truncated answers, missing evidence and old timestamps cannot be presented as a fully verified comparison.
+7. Documentation matches the implementation.
+
+**Not included in M0:** MongoDB, login/accounts, Redis, a multi-agent rewrite, live SSE, price tracking or major visual redesign.
+
+### Milestone M1 — Define a structured, evidence-backed deal contract
+
+**Priority:** P1 — after M0
+
+- [ ] Add typed schemas for ProductIdentity, SourceEvidence, Offer, ShoppingDeal and ShoppingSearchResult, based on plan.md.
+- [ ] Represent verification and availability explicitly (verified, partially verified, not verified, unavailable; in stock, out of stock, unknown; store listed versus stock confirmed).
+- [ ] Preserve field-level source evidence and checked_at timestamps from extraction through recommendations.
+- [ ] Implement deterministic Decimal-based standard-price and conditional-offer calculations.
+- [ ] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
+- [ ] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
+- [ ] Calculate Value Score only when rating and review count are both present and comparable.
+- [ ] Return structured deals through the API. Keep the readable answer as an explanation, not the only source of data.
+
+**Acceptance criteria:** unit tests cover calculation edge cases, missing data, offer conditions, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema.
+
+### Milestone M2 — Improve research coverage and graph reliability
+
+**Priority:** P1 — after M1 foundation is agreed
+
+- [ ] Verify the configured Tavily and URL-reading tools and document their actual tool names and response shapes.
+- [ ] Search exact model/variant queries across relevant Indian retailers and official brand sources.
+- [ ] Search offer terms independently and record eligibility, caps, validity and exclusions.
+- [ ] Add exact-variant matching, seller separation and listing deduplication.
+- [ ] Add local-store discovery only when the user provides a location; distinguish a directory listing from stock/quotation confirmation.
+- [ ] Handle retailer failures independently and return partial results where evidence is still useful.
+- [ ] Add bounded retries, tool timeouts, rate-limit handling and source freshness rules.
+- [ ] Treat retrieved pages as untrusted data and preserve the SSRF safeguards required for URL reading.
+
+**Acceptance criteria:** repeatable graph/tool tests demonstrate source evidence for each extracted field; one unavailable retailer does not invalidate useful results from other sources; no unverified value wins a recommendation.
+
+### Milestone M3 — Build the comparison experience in Angular
+
+**Priority:** P1 — after structured API contract
+
+- [ ] Replace the raw-text-only answer area with typed retailer comparison rows/cards.
+- [ ] Show exact product variant, retailer/seller, listed price, shipping, fees, standard payable price and conditional benefits separately.
+- [ ] Display verification badges/labels, source links and source check times.
+- [ ] Show warnings and unavailable fields without hiding them.
+- [ ] Add sorting/filtering only for fields backed by structured data.
+- [ ] Add product detail and recommendation explanations with trade-offs.
+- [ ] Add real search status/progress. Prefer polling initially; use SSE only when backend events are available.
+- [ ] Keep loading, empty, partial, failure and mobile states accessible and responsive.
+
+**Acceptance criteria:** UI tests cover verified and missing fields, conditional offers, partial results, source navigation, sorting and mobile layouts. The UI never manufactures prices or progress.
+
+### Milestone M4 — Persistence and user-owned research
+
+**Priority:** P2 — after the core search contract is stable
+
+- [ ] Select and document MongoDB deployment/configuration and repository boundaries.
+- [ ] Persist search requests, statuses, structured deals, source evidence and timestamps.
+- [ ] Add authentication and authorization before exposing personal histories or saved data.
+- [ ] Add search history, saved searches and saved products.
+- [ ] Define retention, export and deletion behavior.
+- [ ] Add readiness checks and safe database failure handling.
+
+**Acceptance criteria:** data survives API restarts; authenticated users can only read or modify their own records; retention/deletion behavior is documented and tested.
+
+### Milestone M5 — Price tracking and notifications
+
+**Priority:** P2 — after persistence
+
+- [ ] Add create/list/delete price-watch endpoints and UI.
+- [ ] Track canonical product variant and source-specific price history.
+- [ ] Schedule controlled recurring checks with provider limits and freshness rules.
+- [ ] Notify on meaningful verified price changes; start with email if configured.
+- [ ] Suppress alerts caused by variant mismatches, stale pages or unverified prices.
+
+**Acceptance criteria:** a user can manage a watch; each history point includes source and check time; notifications require a validated comparable price change.
+
+### Milestone M6 — Production hardening and deployment
+
+**Priority:** P2 — before public production use
+
+- [ ] Move long-running searches to a durable queue/worker; introduce Redis only when justified by the chosen job/cache architecture.
+- [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
+- [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
+- [ ] Add structured logs, correlation/search IDs, metrics, error monitoring and LangSmith tracing.
+- [ ] Add CI for backend tests, frontend tests/build, formatting, dependency and security checks.
+- [ ] Configure HTTPS, deployment, backups, recovery and operational runbooks.
+- [ ] Define cache TTLs and show source freshness so cached prices are never described as live.
+
+**Acceptance criteria:** searches survive process restarts; critical failures are observable; CI gates changes; deployment and recovery are documented and exercised.
+
+## 5. Engineering rules for every milestone
+
+1. **Small, reviewable changes:** use a feature branch for each coherent milestone; do not push unfinished work directly to main.
+2. **Inspect before editing:** read the relevant code, tests and this roadmap before changing a feature. Preserve unrelated local/repository work.
+3. **Keep the current architecture:** retain the Python agent, Fleet reference export, CLI, provider layer and Angular 22 workspace unless a documented decision changes them.
+4. **Tests before completion:** add or update tests with each behavior change. Run the narrow test first, then the relevant full suite/build.
+5. **Evidence over appearance:** no fake retailer data, no assumed stock, no unsupported offer, no invented progress event and no false success state.
+6. **Contract-first frontend work:** update Pydantic/API response types and Angular TypeScript types together when an API contract changes.
+7. **Security by default:** never request or commit .env or API keys. Treat web content as untrusted. Restrict network/page-reading capabilities.
+8. **Keep docs current:** update setup/API docs when commands, environment variables, endpoints or limitations change.
+9. **No premature infrastructure:** avoid MongoDB, Redis, authentication and specialized agents until their milestone dependencies are met.
+10. **Preserve the user's delivery preference:** provide only changed/new files when file downloads are needed; do not bundle a full project ZIP unless explicitly requested.
+
+## 6. Definition of done
+
+A roadmap task is Done only when all applicable conditions are true:
+
+- Code is committed on the task branch and the change is reviewable.
+- Automated tests were added/updated and relevant commands passed.
+- The feature works across its real integration boundary, not only in isolation.
+- Errors, partial evidence and missing values are handled honestly.
+- Security and privacy implications are addressed.
+- Documentation and this roadmap reflect the delivered behavior.
+- Remaining limitations are stated; no test or verification is claimed unless it was actually performed.
+
+## 7. Development log
+
+| Date | Update |
+|---|---|
+| 2 Dec 2026 | Connected GitHub repository and completed a static baseline review. Confirmed the existing Angular 22, FastAPI and LangGraph integration; identified stale placeholder tests/docs, frontend API URL/proxy mismatch, in-memory search registry, unstructured deal output and tracked Python cache files. No application tests or builds were run during this review. Created this living roadmap and selected M0 as the next milestone. |
+
+## 8. Next action
+
+Start **M0 — Stabilize the current vertical slice**. First update and run backend tests against the graph-backed implementation, then correct the Angular API/proxy configuration, refresh backend documentation, remove tracked cache artifacts, and complete a real tool-backed end-to-end check. Do not move to structured deal extraction until this baseline is repeatable.
