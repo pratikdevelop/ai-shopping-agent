@@ -59,16 +59,17 @@ The following reflects the repository after the Vercel services configuration an
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The registry is process-local and the POST waits for the agent response. | No durable background worker, live progress polling or persistence. The deals endpoint currently returns an empty structured deals list. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
-| Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |\n| Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
+| Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |
+| Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
 
 | Original plan phase | Status | Current assessment |
 |---|---|---|
-| 0 — Project baseline and safety | **Mostly complete; verify** | Core files and exclusions exist. Remove tracked bytecode and re-run CLI/provider/tool checks. |
-| 1 — Basic FastAPI backend | **Implemented; tests/docs drift** | Health, shopping routes, schemas and registry exist. Tests and backend documentation still describe the previous placeholder stage. |
+| 0 — Project baseline and safety | **Partially complete** | Tracked bytecode cleanup and ignore rules are addressed. CLI/provider/tool runtime verification remains outstanding. |
+| 1 — Basic FastAPI backend | **Implemented; verification pending** | Health, shopping routes, schemas and registry exist. Tests and backend documentation now match the LangGraph-backed stage; execute the suite. |
 | 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
-| 3 — Angular/FastAPI connection | **Partially implemented** | Search submission and response rendering exist. API URL/proxy mismatch and lack of asynchronous polling remain. |
+| 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
 | 5 — Reliable shopping research | **In progress** | Prompt and heuristic validation exist, but structured source-backed deals, exact-match guarantees and price calculations are missing. |
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
