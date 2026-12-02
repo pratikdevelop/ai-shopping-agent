@@ -1,5 +1,6 @@
 """Focused unit tests for the LangGraph research adapter and quality checks."""
 
+import asyncio
 from datetime import datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -147,8 +148,7 @@ def test_research_answer_warns_when_required_date_is_missing() -> None:
     assert any("does not state the required research date" in warning for warning in warnings)
 
 
-@pytest.mark.asyncio
-async def test_research_service_extracts_unverified_deal_candidates_from_report() -> None:
+def test_research_service_extracts_unverified_deal_candidates_from_report() -> None:
     research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
     answer = f"""
 Research date: {research_date}
@@ -194,7 +194,7 @@ https://retailer-b.example/iphone
     app = SimpleNamespace(state=SimpleNamespace(shopping_agent=FakeAgent()))
     request = ProductSearchRequest(query="Apple iPhone 15 128GB")
 
-    returned_answer, warnings, deals = await run_shopping_research(request, app)
+    returned_answer, warnings, deals = asyncio.run(run_shopping_research(request, app))
 
     assert returned_answer == answer.strip()
     assert len(deals) == 2
