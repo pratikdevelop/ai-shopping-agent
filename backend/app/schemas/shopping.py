@@ -10,6 +10,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.app.schemas.deals import ProductIdentity, ShoppingDeal
+
 
 class SearchStatus(StrEnum):
     QUEUED = "queued"
@@ -53,6 +55,20 @@ class ProductSearchRequest(BaseModel):
         return self
 
 
+class ShoppingSearchResult(BaseModel):
+    """Typed aggregate returned by the shopping research workflow."""
+
+    search_id: UUID
+    status: SearchStatus
+    progress_stage: str | None = None
+    product_identity: ProductIdentity | None = None
+    deals: list[ShoppingDeal] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    started_at: datetime
+    completed_at: datetime | None = None
+
+
 class SearchStatusResponse(BaseModel):
     search_id: UUID
     status: SearchStatus
@@ -69,6 +85,6 @@ class SearchDealsResponse(BaseModel):
     search_id: UUID
     status: SearchStatus
     mode: str = "langgraph"
-    deals: list[dict[str, Any]] = Field(default_factory=list)
+    deals: list[ShoppingDeal] = Field(default_factory=list)
     answer: str | None = None
     warnings: list[str] = Field(default_factory=list)
