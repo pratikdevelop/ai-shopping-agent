@@ -69,6 +69,10 @@ def _parse_money(value: str) -> Decimal | None:
     # Only an unconditional, unqualified free-shipping statement is zero.
     if re.fullmatch(r"free(?:\s+(?:shipping|delivery))?", lowered.strip()):
         return Decimal("0")
+    if re.search(r"\bfree\b", lowered):
+        # For example, "Free shipping above ₹2,000" is an eligibility rule,
+        # not a shipping amount of ₹2,000.
+        return None
 
     # Ranges, starting prices and instalment amounts are not a single listed price.
     if re.search(
