@@ -55,7 +55,7 @@ The following reflects the repository after the Vercel services configuration an
 | FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. API contract tests now mock the LangGraph boundary and cover completed, partial, failed, validation and retrieval paths. | Execute the tests in the project environment and verify provider/tool integration separately. |
 | LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. Focused unit tests now cover prompt date, output extraction and evidence/tool activity checks. | Execute the tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
 | Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. A conservative parser converts supported retailer comparison rows into typed, unverified candidates. | These checks are heuristic; direct page-reader evidence is not yet mapped field-by-field to candidate deals, so verification and derived metrics remain withheld. |
-| Angular application | Angular 22 app shell, search form, validation, error state and raw agent-answer display are present under ai-shopping-agen/. | Structured deal cards/table, source links, verification labels and real progress events are not yet implemented. |
+| Angular application | Angular 22 app shell, search form, validation, error state, raw agent-answer display and a candidate-only retailer table are present under ai-shopping-agen/. The table clearly labels report-derived values as unverified and withholds payable-price calculations. | Verified deal comparison, field-level source indicators, sorting and real progress events are not yet implemented. |
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
@@ -68,7 +68,7 @@ The following reflects the repository after the Vercel services configuration an
 |---|---|---|
 | 0 — Project baseline and safety | **Partially complete** | Tracked bytecode cleanup and ignore rules are addressed. CLI/provider/tool runtime verification remains outstanding. |
 | 1 — Basic FastAPI backend | **Implemented; verification pending** | Health, shopping routes, schemas and registry exist. Tests and backend documentation now match the LangGraph-backed stage; execute the suite. |
-| 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
+| 2 — Angular 22 application shell | **Baseline implemented** | Search UI, basic states and unverified candidate-row display exist. Verified structured comparison is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
 | 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, source-gated deterministic calculations and conservative Markdown candidate extraction are implemented. Search-result snippets and agent-reported fields cannot support calculated metrics. Direct page-evidence mapping and exact-match guarantees remain outstanding. |
@@ -148,7 +148,8 @@ Tasks:
 
 **Priority:** P1 — after structured API contract
 
-- [ ] Replace the raw-text-only answer area with typed retailer comparison rows/cards.
+- [x] Add a candidate-only retailer table sourced from typed API deals, with an explicit unverified disclaimer and no calculated payable price.
+- [ ] Replace the raw-text-only answer area with a verified typed retailer comparison experience once field-level page evidence is available.
 - [ ] Show exact product variant, retailer/seller, listed price, shipping, fees, standard payable price and conditional benefits separately.
 - [ ] Display verification badges/labels, source links and source check times.
 - [ ] Show warnings and unavailable fields without hiding them.
@@ -234,4 +235,4 @@ A roadmap task is Done only when all applicable conditions are true:
 
 ## 8. Next action
 
-Continue M1 by mapping successful URL-reader results to exact product URLs and supported fields, then add exact-variant consistency checks and API/extractor tests. In parallel, complete M0 runtime verification by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in the project environment. Do not mark values verified based on report text alone.
+Continue M1 by mapping successful URL-reader results to exact product URLs and supported fields, then add exact-variant consistency checks and API/extractor tests. The Angular candidate table is intentionally not a verified-deal comparison. In parallel, complete M0 runtime verification by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in the project environment. Do not mark values verified based on report text alone.
