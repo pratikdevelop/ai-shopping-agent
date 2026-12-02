@@ -1,6 +1,7 @@
 """Focused unit tests for the LangGraph research adapter and quality checks."""
 
 from datetime import datetime
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,6 +13,7 @@ from backend.app.services.agent_service import (
     _observed_tool_activity,
     _validate_research_answer,
     build_research_prompt,
+    run_shopping_research,
 )
 
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -143,3 +145,63 @@ def test_research_answer_warns_when_required_date_is_missing() -> None:
     )
 
     assert any("does not state the required research date" in warning for warning in warnings)
+
+
+@pytest.mark.asyncio
+async def test_research_service_extracts_unverified_deal_candidates_from_report() -> None:
+    research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
+    answer = f"""
+Research date: {research_date}
+
+| Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Retailer A | Apple iPhone 15 128GB | ₹50,000 | Free | Not verified | ₹2,000 | Eligible bank offer | Retailer A | 4.5/5 (1,200 reviews) | In stock | [Product](https://retailer-a.example/iphone) |
+| Retailer B | Apple iPhone 15 128GB | ₹51,000 | Not verified | Not verified | Not verified | Not verified | Retailer B | Not verified | Not verified | https://retailer-b.example/iphone |
+
+## Sources
+https://retailer-a.example/iphone
+https://retailer-b.example/iphone
+"""
+
+    class FakeAgent:
+        async def ainvoke(self, _payload):
+            return {
+                "messages": [
+                    {
+                        "type": "ai",
+                        "content": "",
+                        "tool_calls": [{"name": "tavily_web_search"}],
+                    },
+                    {
+                        "type": "tool",
+                        "name": "tavily_web_search",
+                        "content": "Found retailer product URLs.",
+                    },
+                    {
+                        "type": "ai",
+                        "content": "",
+                        "tool_calls": [{"name": "read_url_content"}],
+                    },
+                    {
+                        "type": "tool",
+                        "name": "read_url_content",
+                        "content": "Read the two retailer pages.",
+                    },
+                    {"type": "ai", "content": answer},
+                ]
+            }
+
+    app = SimpleNamespace(state=SimpleNamespace(shopping_agent=FakeAgent()))
+    request = ProductSearchRequest(query="Apple iPhone 15 128GB")
+
+    returned_answer, warnings, deals = await run_shopping_research(request, app)
+
+    assert returned_answer == answer.strip()
+    assert len(deals) == 2
+    assert deals[0].retailer_name == "Retailer A"
+    assert deals[0].standard_payable_price is None
+    assert deals[0].verified_unconditional_discount is None
+    assert deals[0].unverified_discount_notes == "₹2,000"
+    assert deals[0].availability_status.value == "unknown"
+    assert deals[0].source_evidence[0].verification_status.value == "not_verified"
+    assert any("remain unverified" in warning for warning in warnings)
