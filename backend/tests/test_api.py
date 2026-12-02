@@ -1,5 +1,9 @@
 """API contract tests for the LangGraph-backed shopping endpoints."""
+from datetime import datetime, timezone
+
 from fastapi.testclient import TestClient
+
+from backend.app.schemas.deals import ProductIdentity, ShoppingDeal
 
 from backend.app.api.routes import shopping as shopping_routes
 from backend.app.main import app
@@ -8,9 +12,9 @@ from backend.app.services.agent_service import ShoppingAgentError
 client = TestClient(app)
 
 
-def _mock_research(monkeypatch, *, answer: str = "Research report", warnings=None):
+def _mock_research(monkeypatch, *, answer: str = "Research report", warnings=None, deals=None):
     async def fake_run_shopping_research(_payload, _app):
-        return answer, list(warnings or [])
+        return answer, list(warnings or []), list(deals or [])
 
     monkeypatch.setattr(
         shopping_routes,
@@ -46,6 +50,7 @@ def test_create_search_returns_completed_langgraph_response(monkeypatch) -> None
     assert body["mode"] == "langgraph"
     assert body["answer"] == "Verified research report"
     assert body["warnings"] == []
+    assert body["deals"] == []
     assert body["completed_at"] is not None
 
 
@@ -119,6 +124,33 @@ def test_search_status_and_deals_are_retrievable(monkeypatch) -> None:
     assert deals_response.json()["deals"] == []
     assert deals_response.json()["mode"] == "langgraph"
     assert deals_response.json()["answer"] == "Research report"
+
+
+def test_structured_deals_are_returned_by_search_and_deals_endpoints(monkeypatch) -> None:
+    deal = ShoppingDeal(
+        product_identity=ProductIdentity(canonical_name="Apple iPhone 15 128GB"),
+        retailer_name="Retailer A",
+        checked_at=datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc),
+    )
+    _mock_research(monkeypatch, answer="Research report", deals=[deal])
+
+    created = client.post(
+        "/api/v1/shopping/search",
+        json={"query": "Apple iPhone 15 128GB"},
+    )
+
+    assert created.status_code == 200
+    body = created.json()
+    assert len(body["deals"]) == 1
+    assert body["deals"][0]["retailer_name"] == "Retailer A"
+    assert body["deals"][0]["standard_payable_price"] is None
+
+    search_id = body["search_id"]
+    deals_response = client.get(f"/api/v1/shopping/search/{search_id}/deals")
+
+    assert deals_response.status_code == 200
+    assert len(deals_response.json()["deals"]) == 1
+    assert deals_response.json()["deals"][0]["retailer_name"] == "Retailer A"
 
 
 def test_unknown_search_returns_machine_readable_error() -> None:
