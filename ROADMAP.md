@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 2 December 2026  
-**Delivery status:** MVP foundation exists; the end-to-end research experience needs stabilization and evidence-quality work.  
+**Delivery status:** M0 is in progress. API tests and documentation are aligned with the current LangGraph integration; runtime verification remains outstanding.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -45,21 +45,21 @@ Keep the existing Python agent, Fleet export, skills and CLI. The production web
 
 ## 3. Current repository baseline
 
-The following reflects the repository inspection on 2 December 2026. It is a static code review; no backend test suite, Angular build or live retailer search was run as part of this roadmap update.
+The following reflects the repository after the Vercel services configuration and first M0 code updates on 2 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Vercel local development and live retailer research have not yet been executed in a project runtime.
 
 | Area | Current implementation | Remaining gap |
 |---|---|---|
 | Python agent | Root agent.py builds the Deep Agent from Fleet components, provider configuration and custom tools. CLI remains present. | Re-run CLI/provider checks and verify actual tool execution in the current environment. |
 | Fleet and skills | fleet/ export, shopping-deal-finder skill files and custom_skills/ are present. | Keep these as maintained workflow references; verify each configured MCP tool can be called, not merely loaded. |
 | Provider setup | model_provider.py supports NVIDIA and Groq configuration. | Recheck provider compatibility, output limits and errors through repeatable tests. |
-| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. | API tests still assert the old placeholder behavior and need to be aligned with the LangGraph-backed implementation. |
-| LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. | Repeat end-to-end tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
+| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. API contract tests now mock the LangGraph boundary and cover completed, partial, failed, validation and retrieval paths. | Execute the tests in the project environment and verify provider/tool integration separately. |
+| LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. Focused unit tests now cover prompt date, output extraction and evidence/tool activity checks. | Execute the tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
 | Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. | These checks are heuristic; results are still free-form text, without a typed evidence-backed deal payload or deterministic price calculations. |
 | Angular application | Angular 22 app shell, search form, validation, error state and raw agent-answer display are present under ai-shopping-agen/. | Structured deal cards/table, source links, verification labels and real progress events are not yet implemented. |
-| Angular API connection | ShoppingApi submits search requests; proxy.conf.json exists. | Service currently hardcodes localhost:8000 while the proxy targets 127.0.0.1:8000; make the frontend use a same-origin /api path and ensure the dev server actually loads the proxy. |
+| Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The registry is process-local and the POST waits for the agent response. | No durable background worker, live progress polling or persistence. The deals endpoint currently returns an empty structured deals list. |
-| Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. | A root __pycache__/ directory is already tracked; README-backend.md still describes the old placeholder-only backend. |
-| Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
+| Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
+| Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |\n| Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
 
@@ -74,7 +74,7 @@ The following reflects the repository inspection on 2 December 2026. It is a sta
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Not started / foundational controls only** | Basic CORS and secret-file ignore rules exist; durable workers, rate limits, SSRF controls, auth, CI and operations are outstanding. |
+| 9 — Production hardening and deployment | **Partially configured** | Vercel multi-service config is merged. Dashboard Services preset and deployment verification remain pending; durable workers, rate limits, SSRF controls, auth, CI and operations are outstanding. |
 
 ## 4. Delivery priorities
 
@@ -87,13 +87,13 @@ Work in this order. Do not start account systems, price tracking or infrastructu
 
 Tasks:
 
-- [ ] Remove already tracked Python bytecode/cache files from Git. Keep the existing .gitignore rules.
-- [ ] Replace stale placeholder assertions in backend/tests/test_api.py with tests for the current graph-backed API. Mock the graph service in API tests so tests do not need provider credentials or live search.
-- [ ] Cover completed, partial and failed search responses; verify warning propagation, status lookup, deals lookup, invalid requests and unknown search IDs.
-- [ ] Add focused tests for agent_service.py prompt date, final-answer extraction, output validation and tool-call/result detection.
-- [ ] Change the Angular API client to use the relative /api/v1/shopping path. Configure the Angular development server to load proxy.conf.json; keep the backend host consistent.
-- [ ] Keep UI status messages truthful. Do not show progress stages as complete unless the backend reports them.
-- [ ] Rewrite README-backend.md to describe the actual LangGraph-backed API, current synchronous behavior, in-memory registry limitation, setup commands and required environment variables without exposing secrets.
+- [x] Remove already tracked Python bytecode/cache files from Git. Keep the existing .gitignore rules.
+- [x] Replace stale placeholder assertions in backend/tests/test_api.py with tests for the current graph-backed API. Mock the graph service in API tests so tests do not need provider credentials or live search.
+- [x] Cover completed, partial and failed search responses; verify warning propagation, status lookup, deals lookup, invalid requests and unknown search IDs.
+- [x] Add focused tests for agent_service.py prompt date, final-answer extraction, output validation and tool-call/result detection.
+- [x] Change the Angular API client to use the relative /api/v1/shopping path. Configure the Angular development server to load proxy.conf.json; keep the backend host consistent.
+- [x] Review UI status messaging: it reports the returned search status and does not simulate individual research stages. Do not add stage-complete UI until the backend emits real progress events.
+- [x] Rewrite README-backend.md to describe the actual LangGraph-backed API, current synchronous behavior, in-memory registry limitation, setup commands and required environment variables without exposing secrets.
 - [ ] Verify the CLI, FastAPI tests, health endpoint, Angular production build and frontend-to-backend request.
 - [ ] Run a real manual research check and inspect traces/logs to confirm that Tavily and the URL reader were actually called and returned usable content.
 
@@ -222,8 +222,8 @@ A roadmap task is Done only when all applicable conditions are true:
 
 | Date | Update |
 |---|---|
-| 2 Dec 2026 | Connected GitHub repository and completed a static baseline review. Confirmed the existing Angular 22, FastAPI and LangGraph integration; identified stale placeholder tests/docs, frontend API URL/proxy mismatch, in-memory search registry, unstructured deal output and tracked Python cache files. No application tests or builds were run during this review. Created this living roadmap and selected M0 as the next milestone. |
+| 2 Dec 2026 | Created and merged the living roadmap. |\n| 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |\n| 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
 
 ## 8. Next action
 
-Start **M0 — Stabilize the current vertical slice**. First update and run backend tests against the graph-backed implementation, then correct the Angular API/proxy configuration, refresh backend documentation, remove tracked cache artifacts, and complete a real tool-backed end-to-end check. Do not move to structured deal extraction until this baseline is repeatable.
+Continue **M0 — Stabilize the current vertical slice** by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in a project environment. Fix any failures, then run a real manual research check and inspect LangSmith/log evidence to confirm Tavily and URL-reader calls returned usable content. Do not move to structured deal extraction until this baseline is repeatable.
