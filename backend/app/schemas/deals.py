@@ -110,14 +110,18 @@ class Offer(EvidenceModel):
         if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
             raise ValueError("Offer valid_until cannot be earlier than valid_from.")
         if self.verification_status == VerificationStatus.VERIFIED:
-            verified_fields = {
-                field_name
+            verified_evidence = [
+                evidence
                 for evidence in self.source_evidence
                 if evidence.verification_status == VerificationStatus.VERIFIED
-                for field_name in evidence.field_supported
+                and evidence.source_type
+                in {SourceType.OFFER_TERMS, SourceType.RETAILER_PRODUCT_PAGE}
+            ]
+            verified_fields = {
+                field_name for evidence in verified_evidence for field_name in evidence.field_supported
             }
-            if not self.source_evidence:
-                raise ValueError("A verified offer requires source evidence.")
+            if not verified_evidence:
+                raise ValueError("A verified offer requires verified offer-terms or retailer-page evidence.")
             if self.discount_amount is not None and "discount_amount" not in verified_fields:
                 raise ValueError("A verified offer discount requires field-level source evidence.")
         if not self.is_conditional:
@@ -164,9 +168,13 @@ class ShoppingDeal(EvidenceModel):
         return value.upper()
 
     def _has_verified_field_evidence(self, field_name: str) -> bool:
+        allowed_source_types = {SourceType.RETAILER_PRODUCT_PAGE, SourceType.OFFICIAL_BRAND_PAGE}
+        if field_name == "verified_unconditional_discount":
+            allowed_source_types.add(SourceType.OFFER_TERMS)
         return any(
             field_name in evidence.field_supported
             and evidence.verification_status == VerificationStatus.VERIFIED
+            and evidence.source_type in allowed_source_types
             for evidence in self.source_evidence
         )
 
