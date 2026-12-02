@@ -77,6 +77,7 @@ class SearchStatusResponse(BaseModel):
     message: str
     warnings: list[str] = Field(default_factory=list)
     answer: str | None = None
+    deals: list[ShoppingDeal] = Field(default_factory=list)
     created_at: datetime
     completed_at: datetime | None = None
 
