@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from backend.app.schemas.shopping import ProductSearchRequest
-from backend.app.services import agent_service
 from backend.app.services.agent_service import (
     ShoppingAgentError,
     _extract_final_answer,
