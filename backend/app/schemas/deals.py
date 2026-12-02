@@ -163,11 +163,24 @@ class ShoppingDeal(EvidenceModel):
     def normalize_currency(cls, value: str) -> str:
         return value.upper()
 
+    def _has_verified_field_evidence(self, field_name: str) -> bool:
+        return any(
+            field_name in evidence.field_supported
+            and evidence.verification_status == VerificationStatus.VERIFIED
+            for evidence in self.source_evidence
+        )
+
     @model_validator(mode="after")
     def calculate_value_score(self) -> "ShoppingDeal":
-        if self.rating is None or self.review_count is None:
+        has_rating_evidence = (
+            self._has_verified_field_evidence("rating")
+            and self._has_verified_field_evidence("review_count")
+        )
+        if self.rating is None or self.review_count is None or not has_rating_evidence:
             if self.value_score is not None:
-                raise ValueError("value_score requires both rating and review_count.")
+                raise ValueError(
+                    "value_score requires verified rating and review_count evidence."
+                )
             return self
 
         # Decimal.ln() keeps the score deterministic without binary-float math.
@@ -182,16 +195,26 @@ class ShoppingDeal(EvidenceModel):
 
     @model_validator(mode="after")
     def calculate_standard_payable_price(self) -> "ShoppingDeal":
+        component_fields = (
+            "listed_price",
+            "shipping_cost",
+            "mandatory_fees",
+            "verified_unconditional_discount",
+        )
         components = (
             self.listed_price,
             self.shipping_cost,
             self.mandatory_fees,
             self.verified_unconditional_discount,
         )
-        if any(value is None for value in components):
+        has_verified_components = all(
+            self._has_verified_field_evidence(field_name)
+            for field_name in component_fields
+        )
+        if any(value is None for value in components) or not has_verified_components:
             if self.standard_payable_price is not None:
                 raise ValueError(
-                    "standard_payable_price cannot be supplied while a required price component is unknown."
+                    "standard_payable_price requires all price components and verified field-level source evidence."
                 )
             return self
 
