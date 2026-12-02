@@ -39,7 +39,7 @@ export interface SearchDealsResponse {
 @Injectable({ providedIn: 'root' })
 export class ShoppingApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8000/api/v1/shopping';
+  private readonly baseUrl = '/api/v1/shopping';
 
   createSearch(payload: ProductSearchRequest): Observable<SearchStatusResponse> {
     return this.http.post<SearchStatusResponse>(`${this.baseUrl}/search`, payload);
