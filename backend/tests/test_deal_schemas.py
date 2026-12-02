@@ -83,6 +83,29 @@ def test_rejects_discount_larger_than_pre_discount_total() -> None:
         )
 
 
+def test_value_score_uses_normalized_rating_and_review_count() -> None:
+    deal = ShoppingDeal.model_validate(_base_deal())
+
+    assert deal.value_score is not None
+    assert deal.value_score == (
+        (Decimal("4.5") / Decimal("5")) * Decimal(1201).ln() / Decimal(10).ln()
+    ).quantize(Decimal("0.000001"))
+
+
+@pytest.mark.parametrize("missing_field", ["rating", "review_count"])
+def test_value_score_remains_unknown_when_inputs_are_missing(missing_field: str) -> None:
+    deal = ShoppingDeal.model_validate(_base_deal(**{missing_field: None}))
+
+    assert deal.value_score is None
+
+
+def test_cannot_supply_value_score_when_inputs_are_missing() -> None:
+    with pytest.raises(ValidationError, match="requires both rating and review_count"):
+        ShoppingDeal.model_validate(
+            _base_deal(rating=None, value_score="1.2")
+        )
+
+
 def test_conditional_offer_is_kept_separate_from_standard_price() -> None:
     deal = ShoppingDeal.model_validate(
         _base_deal(
