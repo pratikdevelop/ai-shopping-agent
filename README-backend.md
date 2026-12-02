@@ -1,6 +1,6 @@
 # AI Shopping & Deal-Finder — FastAPI backend
 
-The FastAPI application is the web API layer for the existing LangGraph/DeepAgents shopping agent. It validates a shopping request, invokes the configured agent, checks the returned report for basic evidence-quality gaps, and returns the answer with warnings.
+The FastAPI application is the web API layer for the existing LangGraph/DeepAgents shopping agent. It validates a shopping request, invokes the configured agent, checks the returned report for basic evidence-quality gaps, extracts conservative retailer-row candidates from its Markdown comparison table, and returns the readable answer, candidate deals and warnings.
 
 The application is an India-first shopping research tool. It must not invent prices, sellers, ratings, availability, delivery estimates, discounts, local-store details or source URLs. Treat search results as leads until the relevant source page supports the claim.
 
@@ -93,7 +93,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/shopping/search \
   }'
 ```
 
-The POST request currently waits for the LangGraph invocation to finish. It returns a `search_id`, a status (`completed`, `partial` or `failed`), the readable answer and any evidence-quality warnings. A successful HTTP response does not mean the shopping research is fully verified; inspect the status and warnings.
+The POST request currently waits for the LangGraph invocation to finish. It returns a `search_id`, a status (`completed`, `partial` or `failed`), the readable answer, typed retailer candidates and evidence-quality warnings. A successful HTTP response does not mean the shopping research is fully verified; inspect the status, candidate disclaimer and warnings.
 
 ## Important current limitations
 
