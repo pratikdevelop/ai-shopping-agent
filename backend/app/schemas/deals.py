@@ -109,6 +109,17 @@ class Offer(EvidenceModel):
     def validate_validity_window(self) -> "Offer":
         if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
             raise ValueError("Offer valid_until cannot be earlier than valid_from.")
+        if self.verification_status == VerificationStatus.VERIFIED:
+            verified_fields = {
+                field_name
+                for evidence in self.source_evidence
+                if evidence.verification_status == VerificationStatus.VERIFIED
+                for field_name in evidence.field_supported
+            }
+            if not self.source_evidence:
+                raise ValueError("A verified offer requires source evidence.")
+            if self.discount_amount is not None and "discount_amount" not in verified_fields:
+                raise ValueError("A verified offer discount requires field-level source evidence.")
         if not self.is_conditional:
             if self.verification_status != VerificationStatus.VERIFIED:
                 raise ValueError("An unconditional offer must be verified.")
