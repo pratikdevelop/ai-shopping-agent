@@ -64,6 +64,7 @@ export interface ShoppingDeal {
   shipping_cost: string | null;
   mandatory_fees: string | null;
   verified_unconditional_discount: string | null;
+  unverified_discount_notes: string | null;
   standard_payable_price: string | null;
   rating: string | null;
   review_count: number | null;
