@@ -70,7 +70,10 @@ class SourceEvidence(EvidenceModel):
     evidence_summary: str = Field(min_length=1, max_length=2000)
     verification_status: VerificationStatus = VerificationStatus.NOT_VERIFIED
 
-    _checked_at_must_be_aware = field_validator("checked_at")(_require_timezone_aware)
+    @field_validator("checked_at")
+    @classmethod
+    def validate_checked_at(cls, value: datetime) -> datetime:
+        return _require_timezone_aware(value)
 
 
 class ProductIdentity(EvidenceModel):
@@ -137,13 +140,34 @@ class ShoppingDeal(EvidenceModel):
     source_evidence: list[SourceEvidence] = Field(default_factory=list, max_length=100)
     checked_at: datetime
     data_completeness: Decimal | None = Field(default=None, ge=0, le=1)
+    value_score: Decimal | None = Field(default=None, ge=0)
 
-    _checked_at_must_be_aware = field_validator("checked_at")(_require_timezone_aware)
+    @field_validator("checked_at")
+    @classmethod
+    def validate_checked_at(cls, value: datetime) -> datetime:
+        return _require_timezone_aware(value)
 
     @field_validator("currency")
     @classmethod
     def normalize_currency(cls, value: str) -> str:
         return value.upper()
+
+    @model_validator(mode="after")
+    def calculate_value_score(self) -> "ShoppingDeal":
+        if self.rating is None or self.review_count is None:
+            if self.value_score is not None:
+                raise ValueError("value_score requires both rating and review_count.")
+            return self
+
+        # Decimal.ln() keeps the score deterministic without binary-float math.
+        log10_reviews = Decimal(self.review_count + 1).ln() / Decimal(10).ln()
+        expected = ((self.rating / Decimal(5)) * log10_reviews).quantize(
+            Decimal("0.000001")
+        )
+        if self.value_score is not None and self.value_score != expected:
+            raise ValueError("value_score does not match the normalized rating formula.")
+        self.value_score = expected
+        return self
 
     @model_validator(mode="after")
     def calculate_standard_payable_price(self) -> "ShoppingDeal":
