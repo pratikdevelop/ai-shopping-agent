@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 2 December 2026  
-**Delivery status:** M0 is in progress. API tests and documentation are aligned with the current LangGraph integration; runtime verification remains outstanding.  
+**Delivery status:** M0 runtime verification remains outstanding. M1 typed deal schemas and conservative Markdown candidate extraction are implemented; direct page-evidence mapping and full project test execution remain pending.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -54,10 +54,10 @@ The following reflects the repository after the Vercel services configuration an
 | Provider setup | model_provider.py supports NVIDIA and Groq configuration. | Recheck provider compatibility, output limits and errors through repeatable tests. |
 | FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. API contract tests now mock the LangGraph boundary and cover completed, partial, failed, validation and retrieval paths. | Execute the tests in the project environment and verify provider/tool integration separately. |
 | LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. Focused unit tests now cover prompt date, output extraction and evidence/tool activity checks. | Execute the tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
-| Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. | These checks are heuristic; structured extraction from the free-form report and field-level evidence verification are still missing. |
+| Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. A conservative parser converts supported retailer comparison rows into typed, unverified candidates. | These checks are heuristic; direct page-reader evidence is not yet mapped field-by-field to candidate deals, so verification and derived metrics remain withheld. |
 | Angular application | Angular 22 app shell, search form, validation, error state and raw agent-answer display are present under ai-shopping-agen/. | Structured deal cards/table, source links, verification labels and real progress events are not yet implemented. |
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
-| Search lifecycle | POST, status lookup and deals lookup routes exist. A typed deal response contract is now defined, including safe price derivation. The registry is process-local and the POST waits for the agent response. | Agent output is not yet parsed into the typed deal contract; the deals endpoint still returns an empty list. No durable background worker, live progress polling or persistence. |
+| Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
 | Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |
 | Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
@@ -71,7 +71,7 @@ The following reflects the repository after the Vercel services configuration an
 | 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
-| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, verified-source-gated price derivation and the conditional Value Score rule are implemented as the M1 schema foundation. Search-result snippets alone cannot support calculated metrics. Agent extraction, field-level evidence verification and exact-match guarantees are still missing. |
+| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, source-gated deterministic calculations and conservative Markdown candidate extraction are implemented. Search-result snippets and agent-reported fields cannot support calculated metrics. Direct page-evidence mapping and exact-match guarantees remain outstanding. |
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
@@ -120,11 +120,12 @@ Tasks:
 - [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
 - [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
 - [ ] Execute the focused schema tests in the project environment and the full backend test suite. An isolated harness run passed 20 focused schema tests with Python 3.13 and Pydantic 2.13.5; this is not a full repository test run.
-- [ ] Parse the agent output into the typed contract and retain source evidence for each extracted field.
+- [x] Parse supported Markdown comparison-table rows into typed, explicitly unverified deal candidates; preserve row URLs as NOT_VERIFIED source evidence and never promote reported values to verified facts.
+- [ ] Map successful page-reader outputs to the exact product URL and fields they support; only then elevate field-level verification status.
 - [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
 - [x] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
 - [x] Calculate Value Score only when rating and review count are both present and comparable.
-- [ ] Return extracted structured deals through the API. Keep the readable answer as an explanation, not the only source of data; the endpoint is typed but currently receives no extracted deal records.
+- [x] Return extracted structured deal candidates through both the search response and deals endpoint. Keep the readable answer as an explanation; values remain unverified until page evidence is linked.
 
 **Acceptance criteria:** unit tests cover calculation edge cases, missing data, offer conditions, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema.
 
@@ -226,8 +227,11 @@ A roadmap task is Done only when all applicable conditions are true:
 
 | Date | Update |
 |---|---|
-| 2 Dec 2026 | Created and merged the living roadmap. |\n| 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |\n| 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
+| 2 Dec 2026 | Created and merged the living roadmap. |
+| 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
+| 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
+| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; and typed deals propagation through the API registry and responses. A local isolated harness passed 20 schema tests; parser/API tests and the full project suite remain to be executed. |
 
 ## 8. Next action
 
-Continue **M0 — Stabilize the current vertical slice** by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in a project environment. Fix any failures, then run a real manual research check and inspect LangSmith/log evidence to confirm Tavily and URL-reader calls returned usable content. Do not move to structured deal extraction until this baseline is repeatable.
+Continue M1 by mapping successful URL-reader results to exact product URLs and supported fields, then add exact-variant consistency checks and API/extractor tests. In parallel, complete M0 runtime verification by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in the project environment. Do not mark values verified based on report text alone.
