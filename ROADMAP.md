@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 4 December 2026  
-**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging and a Render Free Blueprint are added on the development branch. GitHub Actions previously passed the full backend test suite, Angular production build and combined Docker image build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; a fresh CI run for the Render deployment changes is queued. The Render service has not yet been created or deployed, and public URL/live search verification remain outstanding.  
+**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Separate Render backend and Vercel frontend deployment configuration is now committed to `main`. Backend-only Docker image, API CORS allowlist, Angular runtime API configuration and deployment documentation have been updated; the new CI run and live deployments are pending. The Render backend has not yet been created or deployed, and the Vercel API-origin variable and live search verification remain outstanding.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -45,7 +45,7 @@ Keep the existing Python agent, Fleet export, skills and CLI. The production web
 
 ## 3. Current repository baseline
 
-The following reflects the repository after the first M1 structured-deal work and single-server Docker packaging on 4 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Docker image build, Vercel local development and live retailer research have not yet been executed in a project runtime.
+The following reflects the repository after the first M1 structured-deal work and the Vercel/Render deployment split on 4 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Docker image build, Vercel local development and live retailer research have not yet been executed in a project runtime.
 
 | Area | Current implementation | Remaining gap |
 |---|---|---|
@@ -59,7 +59,7 @@ The following reflects the repository after the first M1 structured-deal work an
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
-| Deployment options | Root vercel.json retains the two-service Vercel deployment. A multi-stage Dockerfile builds Angular 22, installs the locked Python/LangChain/Fleet environment and packages both into one FastAPI runtime. Docker Compose starts one service/container; FastAPI serves the SPA and /api routes from the same origin. The Docker image build passed in CI. | Launch the image on an actual server and verify the public frontend/API URL. Configure server secrets and HTTPS/reverse proxy. The Vercel Services preset is still required only when choosing the Vercel deployment path. |
+| Deployment options | Root `vercel.json` defines only the Angular service rooted at `ai-shopping-agen`; the existing Vercel project serves the frontend. Render's Dockerfile and Compose configuration package only the FastAPI/LangChain backend. Angular reads the Render API origin from `AI_SHOPPING_API_URL`; Render CORS allows the production Vercel origin. | Deploy the Render Blueprint, set backend secrets, configure `AI_SHOPPING_API_URL` in Vercel, redeploy the frontend and verify a real shopping search. |
 | Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
@@ -75,7 +75,7 @@ The following reflects the repository after the first M1 structured-deal work an
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Docker/Render configuration prepared; deployment pending** | Existing Vercel multi-service config is retained. The single-container image and Render Free Blueprint are committed; Render's Free web service has not yet been created. Deployment, secret configuration, public URL and live search checks remain pending; durability, rate limits, auth and operational hardening are still outstanding. |
+| 9 — Production hardening and deployment | **Separate Vercel/Render configuration committed; deployment pending** | Vercel now builds only the Angular frontend, while Render builds only FastAPI. Render service creation, backend secrets, Vercel `AI_SHOPPING_API_URL`, public URL checks and a live search are still pending; durability, rate limits, auth and further hardening remain outstanding. |
 
 ## 4. Delivery priorities
 
@@ -191,19 +191,22 @@ Tasks:
 
 **Priority:** P2 — before public production use
 
-- [x] Add a multi-stage Dockerfile that builds Angular 22 and packages the existing FastAPI/LangChain/LangGraph/Fleet backend into one runtime container.
-- [x] Add Docker Compose for a single app service, non-root runtime, container health check and one-worker default.
-- [x] Add .dockerignore rules so local environments, credentials, virtualenvs and frontend build artifacts are excluded from the Docker build context.
-- [x] Add a single-server deployment guide covering provider/Fleet secrets, build/start/update commands, health checks and current single-process limitations.
-- [x] Build the combined Docker image in GitHub Actions on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; the backend tests (including combined SPA/API routing tests), Angular production build and Docker image build all passed.
-- [ ] Deploy/start the image on the target server and verify the public frontend, API health endpoint and a real LangGraph shopping search.
+- [x] Configure a backend-only Dockerfile for FastAPI/LangChain/LangGraph/Fleet; Angular is not copied into or served by the Render image.
+- [x] Configure Docker Compose for the API-only service, non-root runtime, container health check and one-worker default.
+- [x] Exclude frontend dependencies/build output, local environments and credentials from the backend Docker build context.
+- [x] Configure the root Vercel project to expose only the Angular service rooted at `ai-shopping-agen`.
+- [x] Add Angular runtime configuration that reads `AI_SHOPPING_API_URL` during Vercel builds while retaining the local `/api` development proxy.
+- [x] Configure production API CORS for `https://ai-shopping-agent-tan.vercel.app`.
+- [x] Update deployment docs for the separate Vercel frontend and Render backend.
+- [ ] Run the post-split backend tests, Angular production build and backend-only Docker build in CI; results are pending.
+- [ ] Deploy the Render API, configure secrets and set `AI_SHOPPING_API_URL` in Vercel; verify the frontend, API health, docs and one live LangGraph shopping search.
 - [ ] Move long-running searches to a durable queue/worker; introduce Redis only when justified by the chosen job/cache architecture.
 - [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
 - [ ] Add structured logs, correlation/search IDs, metrics, error monitoring and LangSmith tracing.
-- [x] Add CI for backend tests, Angular production build and single-server Docker image build.
-- [x] Add a Render Blueprint for a Free Docker web service in Singapore, pinned to `main`, using `/api/health` and Render's `PORT=10000`.
-- [ ] Create/deploy the Render service, add model-provider and LangSmith/Fleet credentials, and verify `/`, `/api/health`, `/docs` and one real shopping search.
+- [x] Add CI for backend tests, Angular production build and backend-only Docker image build.
+- [x] Add a Render Blueprint for a Free backend-only Docker web service in Singapore, pinned to `main`, using `/api/health`, Render's `PORT=10000` and the production Vercel CORS origin.
+- [ ] Create/deploy the Render backend, add model-provider and LangSmith/Fleet credentials, configure Vercel's `AI_SHOPPING_API_URL`, and verify `/api/health`, `/docs` and one real shopping search from the existing Vercel frontend.
 - [ ] Check the real memory/timeout behavior of LangChain/Fleet research on Render's Free 0.1-CPU/512-MB instance; upgrade the instance if the agent is killed or cannot complete reliably.
 - [ ] Add formatting, dependency vulnerability and security checks to CI.
 - [ ] Configure HTTPS, deployment, backups, recovery and operational runbooks.
@@ -244,8 +247,8 @@ A roadmap task is Done only when all applicable conditions are true:
 | 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
 | 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
 | 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. |
-| 4 Dec 2026 | Single-server Docker deployment: multi-stage image packages Angular 22 and the locked Python/FastAPI/LangChain/LangGraph/Fleet environment; FastAPI serves both UI and API from one origin. GitHub Actions run `47319110248` passed all three jobs on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. Added `render.yaml` for a Free Docker web service in Singapore, pinned to `main`, plus Render setup instructions and Free-plan limitations in `DEPLOYMENT.md`. CI run `47320755298` for the Render changes was queued at the time of this update. No Render service or live-provider/Fleet search has been deployed yet. |
+| 4 Dec 2026 | Split hosting configuration: Render now uses a backend-only Docker image and FastAPI root/health/docs endpoints; Vercel's root `vercel.json` retains only the Angular service. Added runtime generation for `AI_SHOPPING_API_URL`, configured the production Vercel CORS origin, and updated local Docker Compose, tests, README and deployment instructions. New CI verification and both hosted deployments remain pending. |
 
 ## 8. Next action
 
-Next, create the Render Blueprint from this branch, add the selected model-provider key and LangSmith/Fleet secrets in Render's Environment settings, and verify the generated public URL, `/api/health`, `/docs` and one live shopping search. Treat Render Free as a test deployment: it sleeps after 15 idle minutes, has 0.1 CPU/512 MB RAM and no persistent disk. After deployment validation, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
+Next, create the Render Blueprint from `main`, add provider and LangSmith/Fleet secrets in Render, copy the resulting Render service origin into the Vercel Production environment variable `AI_SHOPPING_API_URL`, redeploy the existing Vercel frontend and test `/api/health`, `/docs` and one live shopping search. Treat Render Free as a test deployment: it sleeps after 15 idle minutes, has 0.1 CPU/512 MB RAM and no persistent disk. After deployment validation, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
