@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 4 December 2026  
-**Delivery status:** M0 runtime verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added; Docker, frontend and full test execution remain pending.  
+**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added. GitHub Actions has passed the full backend test suite and Angular production build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; the Docker-image job for that commit is still running.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -52,10 +52,10 @@ The following reflects the repository after the first M1 structured-deal work an
 | Python agent | Root agent.py builds the Deep Agent from Fleet components, provider configuration and custom tools. CLI remains present. | Re-run CLI/provider checks and verify actual tool execution in the current environment. |
 | Fleet and skills | fleet/ export, shopping-deal-finder skill files and custom_skills/ are present. | Keep these as maintained workflow references; verify each configured MCP tool can be called, not merely loaded. |
 | Provider setup | model_provider.py supports NVIDIA and Groq configuration. | Recheck provider compatibility, output limits and errors through repeatable tests. |
-| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. API contract tests now mock the LangGraph boundary and cover completed, partial, failed, validation and retrieval paths. | Execute the tests in the project environment and verify provider/tool integration separately. |
+| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. GitHub Actions passed the full `backend/tests` suite, including mocked agent lifecycle, structured deal extraction, API propagation and combined SPA/API route tests, on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. | Verify CLI/provider setup and a real live search with connected Fleet tools. |
 | LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. Focused unit tests now cover prompt date, output extraction and evidence/tool activity checks. | Execute the tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
 | Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. A conservative parser converts supported retailer comparison rows into typed, unverified candidates. | These checks are heuristic; direct page-reader evidence is not yet mapped field-by-field to candidate deals, so verification and derived metrics remain withheld. |
-| Angular application | Angular 22 app shell, search form, validation, error state, raw agent-answer display and a candidate-only retailer table are present under ai-shopping-agen/. The table clearly labels report-derived values as unverified and withholds payable-price calculations. | Verified deal comparison, field-level source indicators, sorting and real progress events are not yet implemented. |
+| Angular application | Angular 22 app shell, search form, validation, error state, raw agent-answer display and a candidate-only retailer table are present under ai-shopping-agen/. The table clearly labels report-derived values as unverified and withholds payable-price calculations. The Angular production build passed in GitHub Actions on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. | Verify the built frontend against the running single-container app; verified deal comparison, field-level source indicators, sorting and real progress events remain future work. |
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
@@ -67,8 +67,8 @@ The following reflects the repository after the first M1 structured-deal work an
 | Original plan phase | Status | Current assessment |
 |---|---|---|
 | 0 — Project baseline and safety | **Partially complete** | Tracked bytecode cleanup and ignore rules are addressed. CLI/provider/tool runtime verification remains outstanding. |
-| 1 — Basic FastAPI backend | **Implemented; verification pending** | Health, shopping routes, schemas and registry exist. Tests and backend documentation now match the LangGraph-backed stage; execute the suite. |
-| 2 — Angular 22 application shell | **Baseline implemented** | Search UI, basic states and unverified candidate-row display exist. Verified structured comparison is outstanding. |
+| 1 — Basic FastAPI backend | **Tests passing; live verification pending** | Health, shopping routes, schemas and registry exist. The full backend test suite passes in GitHub Actions; live provider and Fleet tool execution still need verification. |
+| 2 — Angular 22 application shell | **Build passing; runtime integration pending** | The Angular 22 production build passes in GitHub Actions. Search UI, basic states and unverified candidate-row display exist; verified structured comparison is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
 | 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, source-gated deterministic calculations and conservative Markdown candidate extraction are implemented. Search-result snippets and agent-reported fields cannot support calculated metrics. Direct page-evidence mapping and exact-match guarantees remain outstanding. |
@@ -95,7 +95,9 @@ Tasks:
 - [x] Change the Angular API client to use the relative /api/v1/shopping path. Configure the Angular development server to load proxy.conf.json; keep the backend host consistent.
 - [x] Review UI status messaging: it reports the returned search status and does not simulate individual research stages. Do not add stage-complete UI until the backend emits real progress events.
 - [x] Rewrite README-backend.md to describe the actual LangGraph-backed API, current synchronous behavior, in-memory registry limitation, setup commands and required environment variables without exposing secrets.
-- [ ] Verify the CLI, FastAPI tests, health endpoint, Angular production build and frontend-to-backend request.
+- [x] Run the full backend test suite in GitHub Actions; all `backend/tests` passed on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`.
+- [x] Run the Angular production build in GitHub Actions on the same commit.
+- [ ] Verify the CLI/provider configuration and a real live search using the deployed app and connected Fleet tools.
 - [ ] Run a real manual research check and inspect traces/logs to confirm that Tavily and the URL reader were actually called and returned usable content.
 
 **Acceptance criteria:**
