@@ -8,6 +8,7 @@ from backend.app.schemas.deals import ProductIdentity, ShoppingDeal
 from backend.app.api.routes import shopping as shopping_routes
 from backend.app.main import app
 from backend.app.services.agent_service import ShoppingAgentError
+from backend.app.core.config import get_cors_origins
 
 client = TestClient(app)
 
