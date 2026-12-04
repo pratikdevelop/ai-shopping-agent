@@ -53,7 +53,7 @@ Configure the following values:
 | `LANGSMITH_USER_ID` | If requested by configured Fleet tools | LangSmith user identifier |
 | `LANGSMITH_TRACING` | Recommended | Enables LangSmith tracing |
 
-Set only the provider key you plan to use. The selected provider defaults to NVIDIA in the example file. Keep real API keys and workspace credentials in the server's `.env` file or the hosting provider's secret manager. Never commit `.env` to GitHub.
+Set only the provider key you plan to use. The selected provider defaults to NVIDIA in the example file. The LangSmith tenant, organization and user identifiers can be checked in the `metadata` section of the matching `fleet/config.json`; use identifiers from the workspace that owns the configured Fleet tools. Keep real API keys and workspace credentials in the server's `.env` file or the hosting provider's secret manager. Never commit `.env` to GitHub.
 
 The configured Fleet tool server must also be available to the workspace and the relevant tools (including Tavily search and URL reading) must be connected and authorized. A running API health check does not prove that the model key or tools are configured correctly; make a test shopping search after deployment and inspect its warnings and LangSmith trace.
 
