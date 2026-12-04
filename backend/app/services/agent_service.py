@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
+from backend.app.schemas.deals import ShoppingDeal
 from backend.app.schemas.shopping import ProductSearchRequest
+from backend.app.services.deal_extractor import extract_structured_deals
 
 logger = logging.getLogger(__name__)
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -34,14 +36,14 @@ def build_research_prompt(request: ProductSearchRequest) -> str:
         "Never invent prices, offers, ratings, review counts, seller details, delivery estimates, stock, showroom addresses, phone numbers, or URLs.",
         "Do not claim a retailer, offer, price, stock, or showroom detail is verified unless a current source directly supports it.",
         "A search-result snippet is a discovery lead, not proof of stock, a final checkout price, or a confirmed showroom quotation.",
-        "Use direct product-page links where available. Cite a source URL alongside every listed price, offer, seller claim, and local-store claim.",
+        "Use direct product-page links where available. Cite a source URL alongside every listed price, offer, seller claim, and local-store claim. A row link is only a source candidate until the page reader actually inspects that URL; never treat a search snippet or the report table itself as proof of a field.",
         "If a value cannot be substantiated, write 'Not verified'. Do not estimate a missing value or fill it from memory.",
         "Do not describe research as comprehensive if any requested retailer or important evidence could not be checked.",
         "Do not start with narration such as 'Now I have comprehensive data'. Return the actual report directly.",
         "",
         "REQUIRED REPORT FORMAT",
         "1. Product overview: exact product, variant, condition, location, budget, and the exact research date above.",
-        "2. Retailer comparison: provide a Markdown table with one row for every preferred retailer. Include retailer, exact product/variant, listed price, shipping, unconditional discount, standard payable price, conditional offers, seller, rating/reviews, delivery/availability, and direct source link. Use 'Not verified' for missing evidence.",
+        "2. Retailer comparison: provide a Markdown table with one row for every preferred retailer. Use these exact column headers so the API can safely parse candidate rows: Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link. Use 'Not verified' for missing evidence. Do not infer a zero shipping cost or zero fee; write 'Not verified' unless the page explicitly confirms free shipping or no fee.",
         "3. Offer breakdown: separate instant bank discounts, coupons, cashback, exchange bonuses, and EMI offers. State eligibility, validity, and source. Do not subtract conditional benefits from the standard payable price.",
         "4. Local stores: only when requested, list stores in the requested city with official store-locator/product evidence. Clearly distinguish an actual retailer branch from an independent multi-brand shop. Do not claim stock without store-specific confirmation.",
         "5. Recommendations: identify the lowest verified standard payable price and the most trustworthy option only when evidence supports those conclusions. Otherwise say that no winner can yet be verified.",
@@ -250,8 +252,8 @@ async def _get_agent(app: FastAPI) -> Any:
 async def run_shopping_research(
     request: ProductSearchRequest,
     app: FastAPI,
-) -> tuple[str, list[str]]:
-    """Invoke LangGraph and return the answer plus evidence-quality warnings."""
+) -> tuple[str, list[str], list[ShoppingDeal]]:
+    """Invoke LangGraph and return the answer, warnings and extracted deal candidates."""
     research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
     agent = await _get_agent(app)
     prompt = build_research_prompt(request)
@@ -298,6 +300,28 @@ async def run_shopping_research(
             "A URL-reading tool call was observed, but no non-empty successful URL-reading result was found."
         )
 
+    try:
+        deals = extract_structured_deals(answer, request)
+    except Exception:
+        logger.exception("Could not safely extract structured deal rows from the agent report")
+        deals = []
+        warnings.append(
+            "The report could not be converted into structured retailer rows. "
+            "Review the readable answer; no structured deals are available."
+        )
+
+    if deals:
+        warnings.append(
+            f"{len(deals)} structured retailer row(s) were extracted from the agent report. "
+            "Their values remain unverified until each field is matched to direct source-page evidence; "
+            "standard payable prices and Value Scores are withheld."
+        )
+    else:
+        warnings.append(
+            "No supported retailer rows could be extracted from the comparison table. "
+            "The readable report is available, but structured deals are not."
+        )
+
     # Keep warnings unique while preserving their explanatory order.
     warnings = list(dict.fromkeys(warnings))
     if warnings:
@@ -306,4 +330,4 @@ async def run_shopping_research(
             warnings,
         )
 
-    return answer, warnings
+    return answer, warnings, deals

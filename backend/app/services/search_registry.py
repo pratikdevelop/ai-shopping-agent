@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
+from backend.app.schemas.deals import ShoppingDeal
 from backend.app.schemas.shopping import (
     ProductSearchRequest,
     SearchDealsResponse,
@@ -40,6 +41,7 @@ def complete_search(
     search_id: UUID,
     answer: str,
     warnings: list[str] | None = None,
+    deals: list[ShoppingDeal] | None = None,
 ) -> SearchStatusResponse:
     previous = _SEARCHES[search_id]
     clean_warnings = warnings or []
@@ -54,6 +56,7 @@ def complete_search(
             ),
             "warnings": clean_warnings,
             "answer": answer,
+            "deals": deals or [],
             "completed_at": now,
         }
     )
@@ -70,6 +73,7 @@ def fail_search(search_id: UUID, safe_message: str) -> SearchStatusResponse:
             "message": safe_message,
             "warnings": [safe_message],
             "answer": None,
+            "deals": [],
             "completed_at": now,
         }
     )
@@ -90,7 +94,7 @@ def get_search_deals(search_id: UUID) -> SearchDealsResponse | None:
         search_id=record.search_id,
         status=record.status,
         mode=record.mode,
-        deals=[],
+        deals=record.deals,
         answer=record.answer,
         warnings=record.warnings,
     )

@@ -203,6 +203,104 @@
           </div>
           <p class="result-message">{{ result.message }}</p>
           @if (dealsMessage()) { <p class="result-info">{{ dealsMessage() }}</p> }
+          @if (result.deals.length) {
+            <section class="candidate-results" aria-labelledby="candidate-results-title">
+              <div class="candidate-heading">
+                <div>
+                  <span class="step-label">STRUCTURED RESEARCH ROWS</span>
+                  <h3 id="candidate-results-title">Retailer candidates</h3>
+                </div>
+                <span class="candidate-status">Unverified</span>
+              </div>
+              <p class="candidate-disclaimer">
+                These values were parsed from the agent report. They have not been matched field-by-field
+                to retailer page evidence, so they are not confirmed prices, stock or offers.
+              </p>
+              <div class="candidate-table-wrap">
+                <table class="candidate-table">
+                  <caption class="visually-hidden">Unverified retailer candidates from the shopping research report</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Retailer / seller</th>
+                      <th scope="col">Product / variant</th>
+                      <th scope="col">Reported listed price</th>
+                      <th scope="col">Reported shipping / fees</th>
+                      <th scope="col">Reported discounts / offers</th>
+                      <th scope="col">Payable price</th>
+                      <th scope="col">Reported rating / reviews</th>
+                      <th scope="col">Availability</th>
+                      <th scope="col">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (deal of result.deals; track deal.deal_id) {
+                      <tr>
+                        <td>
+                          <strong>{{ deal.retailer_name }}</strong>
+                          @if (deal.seller_name) { <small>Seller: {{ deal.seller_name }}</small> }
+                        </td>
+                        <td>{{ deal.product_identity.canonical_name }}</td>
+                        <td>
+                          @if (deal.listed_price !== null) {
+                            {{ deal.currency }} {{ deal.listed_price }}
+                          } @else {
+                            Not verified
+                          }
+                        </td>
+                        <td>
+                          <span>
+                            Shipping:
+                            @if (deal.shipping_cost !== null) { {{ deal.currency }} {{ deal.shipping_cost }} }
+                            @else { Not verified }
+                          </span>
+                          <small>
+                            Fees:
+                            @if (deal.mandatory_fees !== null) { {{ deal.currency }} {{ deal.mandatory_fees }} }
+                            @else { Not verified }
+                          </small>
+                        </td>
+                        <td>
+                          @if (deal.unverified_discount_notes) {
+                            <span>Reported discount: {{ deal.unverified_discount_notes }}</span>
+                            <small>Not verified</small>
+                          }
+                          @for (offer of deal.offers; track offer.description) {
+                            <span>{{ offer.description }}</span>
+                            <small>Not verified</small>
+                          }
+                          @if (!deal.unverified_discount_notes && !deal.offers.length) {
+                            Not verified
+                          }
+                        </td>
+                        <td><strong>Not calculated</strong><small>Verified evidence required</small></td>
+                        <td>
+                          @if (deal.rating !== null && deal.review_count !== null) {
+                            {{ deal.rating }} / 5 · {{ deal.review_count }} reviews
+                          } @else {
+                            Not verified
+                          }
+                        </td>
+                        <td>
+                          <strong>{{ deal.availability_status }}</strong>
+                          @if (deal.availability_notes) {
+                            <small>Agent report: {{ deal.availability_notes }}</small>
+                          }
+                        </td>
+                        <td>
+                          @if (deal.product_url) {
+                            <a [href]="deal.product_url" target="_blank" rel="noopener noreferrer">Open page</a>
+                            <small>Not verified</small>
+                          } @else {
+                            No direct link
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
           @if (result.answer) {
             <div class="agent-answer" aria-label="Shopping agent response">{{ result.answer }}</div>
           }

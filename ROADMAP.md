@@ -1,8 +1,8 @@
 # AI Shopping & Deal-Finder Agent — Living Development Roadmap
 
 **Roadmap version:** 1.0  
-**Last reviewed:** 2 December 2026  
-**Delivery status:** M0 is in progress. API tests and documentation are aligned with the current LangGraph integration; runtime verification remains outstanding.  
+**Last reviewed:** 4 December 2026  
+**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging and a Render Free Blueprint are added on the development branch. GitHub Actions previously passed the full backend test suite, Angular production build and combined Docker image build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; a fresh CI run for the Render deployment changes is queued. The Render service has not yet been created or deployed, and public URL/live search verification remain outstanding.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -45,21 +45,21 @@ Keep the existing Python agent, Fleet export, skills and CLI. The production web
 
 ## 3. Current repository baseline
 
-The following reflects the repository after the Vercel services configuration and first M0 code updates on 2 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Vercel local development and live retailer research have not yet been executed in a project runtime.
+The following reflects the repository after the first M1 structured-deal work and single-server Docker packaging on 4 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Docker image build, Vercel local development and live retailer research have not yet been executed in a project runtime.
 
 | Area | Current implementation | Remaining gap |
 |---|---|---|
 | Python agent | Root agent.py builds the Deep Agent from Fleet components, provider configuration and custom tools. CLI remains present. | Re-run CLI/provider checks and verify actual tool execution in the current environment. |
 | Fleet and skills | fleet/ export, shopping-deal-finder skill files and custom_skills/ are present. | Keep these as maintained workflow references; verify each configured MCP tool can be called, not merely loaded. |
 | Provider setup | model_provider.py supports NVIDIA and Groq configuration. | Recheck provider compatibility, output limits and errors through repeatable tests. |
-| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. API contract tests now mock the LangGraph boundary and cover completed, partial, failed, validation and retrieval paths. | Execute the tests in the project environment and verify provider/tool integration separately. |
+| FastAPI application | backend/app/main.py, health and shopping routes, Pydantic request/response models and in-memory search registry exist. GitHub Actions passed the full `backend/tests` suite, including mocked agent lifecycle, structured deal extraction, API propagation and combined SPA/API route tests, on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. | Verify CLI/provider setup and a real live search with connected Fleet tools. |
 | LangGraph integration | FastAPI lazily initializes the graph and agent_service.py invokes it, builds a dated research prompt and checks output/tool activity. Focused unit tests now cover prompt date, output extraction and evidence/tool activity checks. | Execute the tests; confirm Tavily and URL-reading calls return useful evidence. Earlier manual runs exposed truncated and weakly supported reports. |
-| Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. | These checks are heuristic; results are still free-form text, without a typed evidence-backed deal payload or deterministic price calculations. |
-| Angular application | Angular 22 app shell, search form, validation, error state and raw agent-answer display are present under ai-shopping-agen/. | Structured deal cards/table, source links, verification labels and real progress events are not yet implemented. |
+| Research validation | The service warns about missing comparison tables, source URLs, Sources section, current research date and observed tools. A conservative parser converts supported retailer comparison rows into typed, unverified candidates. | These checks are heuristic; direct page-reader evidence is not yet mapped field-by-field to candidate deals, so verification and derived metrics remain withheld. |
+| Angular application | Angular 22 app shell, search form, validation, error state, raw agent-answer display and a candidate-only retailer table are present under ai-shopping-agen/. The table clearly labels report-derived values as unverified and withholds payable-price calculations. The Angular production build passed in GitHub Actions on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. | Verify the built frontend against the running single-container app; verified deal comparison, field-level source indicators, sorting and real progress events remain future work. |
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
-| Search lifecycle | POST, status lookup and deals lookup routes exist. The registry is process-local and the POST waits for the agent response. | No durable background worker, live progress polling or persistence. The deals endpoint currently returns an empty structured deals list. |
+| Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
-| Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |
+| Deployment options | Root vercel.json retains the two-service Vercel deployment. A multi-stage Dockerfile builds Angular 22, installs the locked Python/LangChain/Fleet environment and packages both into one FastAPI runtime. Docker Compose starts one service/container; FastAPI serves the SPA and /api routes from the same origin. The Docker image build passed in CI. | Launch the image on an actual server and verify the public frontend/API URL. Configure server secrets and HTTPS/reverse proxy. The Vercel Services preset is still required only when choosing the Vercel deployment path. |
 | Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
@@ -67,15 +67,15 @@ The following reflects the repository after the Vercel services configuration an
 | Original plan phase | Status | Current assessment |
 |---|---|---|
 | 0 — Project baseline and safety | **Partially complete** | Tracked bytecode cleanup and ignore rules are addressed. CLI/provider/tool runtime verification remains outstanding. |
-| 1 — Basic FastAPI backend | **Implemented; verification pending** | Health, shopping routes, schemas and registry exist. Tests and backend documentation now match the LangGraph-backed stage; execute the suite. |
-| 2 — Angular 22 application shell | **Baseline implemented** | Search UI and basic states exist. Structured comparison/result experience is outstanding. |
+| 1 — Basic FastAPI backend | **Tests passing; live verification pending** | Health, shopping routes, schemas and registry exist. The full backend test suite passes in GitHub Actions; live provider and Fleet tool execution still need verification. |
+| 2 — Angular 22 application shell | **Build passing; runtime integration pending** | The Angular 22 production build passes in GitHub Actions. Search UI, basic states and unverified candidate-row display exist; verified structured comparison is outstanding. |
 | 3 — Angular/FastAPI connection | **Integrated; runtime verification pending** | Search submission and response rendering exist; same-origin API routing and the development proxy are configured. Async polling/progress is still future work. |
 | 4 — Existing LangGraph integration | **Integrated; live verification required** | Agent is invoked by FastAPI. Tool execution and reliable completion still need repeatable evidence. |
-| 5 — Reliable shopping research | **In progress** | Prompt and heuristic validation exist, but structured source-backed deals, exact-match guarantees and price calculations are missing. |
+| 5 — Reliable shopping research | **In progress** | Typed evidence/deal/offer models, source-gated deterministic calculations and conservative Markdown candidate extraction are implemented. Search-result snippets and agent-reported fields cannot support calculated metrics. Direct page-evidence mapping and exact-match guarantees remain outstanding. |
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Partially configured** | Vercel multi-service config is merged. Dashboard Services preset and deployment verification remain pending; durable workers, rate limits, SSRF controls, auth, CI and operations are outstanding. |
+| 9 — Production hardening and deployment | **Docker/Render configuration prepared; deployment pending** | Existing Vercel multi-service config is retained. The single-container image and Render Free Blueprint are committed; Render's Free web service has not yet been created. Deployment, secret configuration, public URL and live search checks remain pending; durability, rate limits, auth and operational hardening are still outstanding. |
 
 ## 4. Delivery priorities
 
@@ -95,7 +95,9 @@ Tasks:
 - [x] Change the Angular API client to use the relative /api/v1/shopping path. Configure the Angular development server to load proxy.conf.json; keep the backend host consistent.
 - [x] Review UI status messaging: it reports the returned search status and does not simulate individual research stages. Do not add stage-complete UI until the backend emits real progress events.
 - [x] Rewrite README-backend.md to describe the actual LangGraph-backed API, current synchronous behavior, in-memory registry limitation, setup commands and required environment variables without exposing secrets.
-- [ ] Verify the CLI, FastAPI tests, health endpoint, Angular production build and frontend-to-backend request.
+- [x] Run the full backend test suite in GitHub Actions; all `backend/tests` passed on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`.
+- [x] Run the Angular production build in GitHub Actions on the same commit.
+- [ ] Verify the CLI/provider configuration and a real live search using the deployed app and connected Fleet tools.
 - [ ] Run a real manual research check and inspect traces/logs to confirm that Tavily and the URL reader were actually called and returned usable content.
 
 **Acceptance criteria:**
@@ -112,18 +114,22 @@ Tasks:
 
 ### Milestone M1 — Define a structured, evidence-backed deal contract
 
-**Priority:** P1 — after M0
+**Priority:** P1 — foundation started while M0 runtime verification remains outstanding
 
-- [ ] Add typed schemas for ProductIdentity, SourceEvidence, Offer, ShoppingDeal and ShoppingSearchResult, based on plan.md.
-- [ ] Represent verification and availability explicitly (verified, partially verified, not verified, unavailable; in stock, out of stock, unknown; store listed versus stock confirmed).
-- [ ] Preserve field-level source evidence and checked_at timestamps from extraction through recommendations.
-- [ ] Implement deterministic Decimal-based standard-price and conditional-offer calculations.
-- [ ] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
-- [ ] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
-- [ ] Calculate Value Score only when rating and review count are both present and comparable.
-- [ ] Return structured deals through the API. Keep the readable answer as an explanation, not the only source of data.
+- [x] Add typed schemas for ProductIdentity, SourceEvidence, Offer, ShoppingDeal and ShoppingSearchResult, based on plan.md.
+- [x] Represent verification and availability explicitly (verified, partially verified, not verified, unavailable; in stock, out of stock, unknown; store listed versus stock confirmed).
+- [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
+- [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
+- [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
+- [x] Execute schema, extractor, agent-service and API tests in the project CI environment; the complete `backend/tests` suite passed on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae` (Python 3.12).
+- [x] Parse supported Markdown comparison-table rows into typed, explicitly unverified deal candidates; preserve row URLs as NOT_VERIFIED source evidence and never promote reported values to verified facts.
+- [ ] Map successful page-reader outputs to the exact product URL and fields they support; only then elevate field-level verification status.
+- [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
+- [x] Keep conditional cashback, exchange, bank and EMI benefits outside the standard payable price unless the eligibility rules make them unconditional.
+- [x] Calculate Value Score only when rating and review count are both present and comparable.
+- [x] Return extracted structured deal candidates through both the search response and deals endpoint. Keep the readable answer as an explanation; values remain unverified until page evidence is linked.
 
-**Acceptance criteria:** unit tests cover calculation edge cases, missing data, offer conditions, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema.
+**Acceptance criteria:** unit tests cover calculation edge cases, missing/conditional data, ambiguous price cells, separate marketplace sellers, malformed rows/URLs, exact-variant mismatches and evidence propagation; API responses validate against the typed result schema. The integration test confirms that a report-derived candidate remains explicitly unverified.
 
 ### Milestone M2 — Improve research coverage and graph reliability
 
@@ -144,7 +150,8 @@ Tasks:
 
 **Priority:** P1 — after structured API contract
 
-- [ ] Replace the raw-text-only answer area with typed retailer comparison rows/cards.
+- [x] Add a candidate-only retailer table sourced from typed API deals, with an explicit unverified disclaimer and no calculated payable price.
+- [ ] Replace the raw-text-only answer area with a verified typed retailer comparison experience once field-level page evidence is available.
 - [ ] Show exact product variant, retailer/seller, listed price, shipping, fees, standard payable price and conditional benefits separately.
 - [ ] Display verification badges/labels, source links and source check times.
 - [ ] Show warnings and unavailable fields without hiding them.
@@ -184,11 +191,21 @@ Tasks:
 
 **Priority:** P2 — before public production use
 
+- [x] Add a multi-stage Dockerfile that builds Angular 22 and packages the existing FastAPI/LangChain/LangGraph/Fleet backend into one runtime container.
+- [x] Add Docker Compose for a single app service, non-root runtime, container health check and one-worker default.
+- [x] Add .dockerignore rules so local environments, credentials, virtualenvs and frontend build artifacts are excluded from the Docker build context.
+- [x] Add a single-server deployment guide covering provider/Fleet secrets, build/start/update commands, health checks and current single-process limitations.
+- [x] Build the combined Docker image in GitHub Actions on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; the backend tests (including combined SPA/API routing tests), Angular production build and Docker image build all passed.
+- [ ] Deploy/start the image on the target server and verify the public frontend, API health endpoint and a real LangGraph shopping search.
 - [ ] Move long-running searches to a durable queue/worker; introduce Redis only when justified by the chosen job/cache architecture.
 - [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
 - [ ] Add structured logs, correlation/search IDs, metrics, error monitoring and LangSmith tracing.
-- [ ] Add CI for backend tests, frontend tests/build, formatting, dependency and security checks.
+- [x] Add CI for backend tests, Angular production build and single-server Docker image build.
+- [x] Add a Render Blueprint for a Free Docker web service in Singapore, pinned to `main`, using `/api/health` and Render's `PORT=10000`.
+- [ ] Create/deploy the Render service, add model-provider and LangSmith/Fleet credentials, and verify `/`, `/api/health`, `/docs` and one real shopping search.
+- [ ] Check the real memory/timeout behavior of LangChain/Fleet research on Render's Free 0.1-CPU/512-MB instance; upgrade the instance if the agent is killed or cannot complete reliably.
+- [ ] Add formatting, dependency vulnerability and security checks to CI.
 - [ ] Configure HTTPS, deployment, backups, recovery and operational runbooks.
 - [ ] Define cache TTLs and show source freshness so cached prices are never described as live.
 
@@ -223,8 +240,12 @@ A roadmap task is Done only when all applicable conditions are true:
 
 | Date | Update |
 |---|---|
-| 2 Dec 2026 | Created and merged the living roadmap. |\n| 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |\n| 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
+| 2 Dec 2026 | Created and merged the living roadmap. |
+| 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
+| 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
+| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. |
+| 4 Dec 2026 | Single-server Docker deployment: multi-stage image packages Angular 22 and the locked Python/FastAPI/LangChain/LangGraph/Fleet environment; FastAPI serves both UI and API from one origin. GitHub Actions run `47319110248` passed all three jobs on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. Added `render.yaml` for a Free Docker web service in Singapore, pinned to `main`, plus Render setup instructions and Free-plan limitations in `DEPLOYMENT.md`. CI run `47320755298` for the Render changes was queued at the time of this update. No Render service or live-provider/Fleet search has been deployed yet. |
 
 ## 8. Next action
 
-Continue **M0 — Stabilize the current vertical slice** by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in a project environment. Fix any failures, then run a real manual research check and inspect LangSmith/log evidence to confirm Tavily and URL-reader calls returned usable content. Do not move to structured deal extraction until this baseline is repeatable.
+Next, create the Render Blueprint from this branch, add the selected model-provider key and LangSmith/Fleet secrets in Render's Environment settings, and verify the generated public URL, `/api/health`, `/docs` and one live shopping search. Treat Render Free as a test deployment: it sleeps after 15 idle minutes, has 0.1 CPU/512 MB RAM and no persistent disk. After deployment validation, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.

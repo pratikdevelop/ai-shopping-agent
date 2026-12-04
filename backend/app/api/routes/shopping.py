@@ -42,8 +42,8 @@ async def create_search_endpoint(
     record = create_search(payload)
 
     try:
-        answer, warnings = await run_shopping_research(payload, request.app)
-        return complete_search(record.search_id, answer, warnings)
+        answer, warnings, deals = await run_shopping_research(payload, request.app)
+        return complete_search(record.search_id, answer, warnings, deals)
     except ShoppingAgentError as exc:
         logger.warning("Shopping search %s failed: %s", record.search_id, exc)
         return fail_search(
