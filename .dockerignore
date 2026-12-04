@@ -1,0 +1,31 @@
+# Credentials and local environment
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# Git and local editor metadata
+.git
+.gitignore
+.vscode
+.idea
+
+# Python artifacts
+.venv
+venv
+venv311
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+
+# Frontend dependencies/build output (rebuilt in Docker)
+ai-shopping-agen/node_modules
+ai-shopping-agen/dist
+ai-shopping-agen/.angular
+
+# Logs and OS files
+*.log
+.DS_Store
