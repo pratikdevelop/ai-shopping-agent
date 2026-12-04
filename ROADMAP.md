@@ -201,7 +201,8 @@ Tasks:
 - [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
 - [ ] Add structured logs, correlation/search IDs, metrics, error monitoring and LangSmith tracing.
-- [ ] Add CI for backend tests, frontend tests/build, formatting, dependency and security checks.
+- [x] Add CI for backend tests, Angular production build and single-server Docker image build.
+- [ ] Add formatting, dependency vulnerability and security checks to CI.
 - [ ] Configure HTTPS, deployment, backups, recovery and operational runbooks.
 - [ ] Define cache TTLs and show source freshness so cached prices are never described as live.
 
