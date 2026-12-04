@@ -9,7 +9,8 @@ The application is an India-first shopping research tool. It must not invent pri
 - **Angular 22:** frontend in `ai-shopping-agen/`.
 - **FastAPI:** API in `backend/app/`.
 - **LangGraph / DeepAgents:** existing root-level `agent.py`, provider layer, Fleet export and skills.
-- **Vercel Services:** root `vercel.json` routes `/api` and `/api/*` to FastAPI and other public paths to the Angular service.
+- **Single-server Docker deployment:** the root `Dockerfile` builds Angular 22 and serves its static output through FastAPI; `/api` and the UI share one origin and one container.
+- **Vercel (existing alternative):** root `vercel.json` retains the separate Angular and FastAPI service configuration.
 
 The existing CLI remains available for debugging the agent independently of the web API.
 
@@ -66,6 +67,22 @@ npm start
 Angular's `serve` target loads `proxy.conf.json`; browser requests to `/api/**` are proxied to `http://127.0.0.1:8000`. The Angular API client deliberately uses a relative `/api/v1/shopping` URL so the same-origin API path also works behind Vercel's public rewrite. The search result includes a candidate-only retailer table; the UI explicitly labels these report-derived values as unverified and displays no payable-price winner.
 
 Alternatively, start the API using `make api` from the repository root.
+
+## Single-server Docker deployment
+
+For a single public application/container, use the root Dockerfile and Compose file. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full server setup and environment-variable guide.
+
+From the repository root:
+
+```bash
+cp .env.example .env
+# Edit .env and add the selected model-provider and LangSmith/Fleet credentials.
+docker compose up -d --build
+docker compose ps
+docker compose logs -f app
+```
+
+The combined app is served at `http://SERVER_IP:8000/`; its API health endpoint is `/api/health` and the API docs are at `/docs`. Configure HTTPS through a reverse proxy or managed hosting platform before public production use.
 
 ## API endpoints
 
@@ -129,7 +146,7 @@ For local testing of the Vercel multi-service routing, install the Vercel CLI an
 vercel dev -L
 ```
 
-The connected Vercel project must use the **Services** framework preset. Configure the provider and Fleet/MCP environment variables in the Vercel project's environment settings for deployments. The repository's `vercel.json` defines service roots and public rewrites; it cannot change the Vercel dashboard preset or add credentials by itself.
+The connected Vercel project must use the **Services** framework preset. Configure the provider and Fleet/MCP environment variables in the Vercel project's environment settings for deployments. The repository's `vercel.json` defines service roots and public rewrites; it cannot change the Vercel dashboard preset or add credentials by itself. The Docker single-server deployment is an alternative and does not use this Vercel service split.
 
 ## Roadmap
 
