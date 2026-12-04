@@ -23,7 +23,7 @@ The existing CLI remains available for debugging the agent independently of the 
 
 ## Configure environment variables
 
-Copy the root example file and configure only the providers/tools you intend to use:
+Copy the root example file and configure only the providers/tools you intend to use. FastAPI loads the root `.env` before reading application settings; shell/hosting variables always take precedence:
 
 ```bash
 cp .env.example .env
