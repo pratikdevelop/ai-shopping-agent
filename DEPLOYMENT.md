@@ -128,11 +128,42 @@ docker compose down
 
 For a public production server, use a domain with HTTPS through a reverse proxy such as Caddy or Nginx. Forward requests to the container on port 8000, allow inbound HTTPS at the firewall, and avoid exposing the API over plain HTTP to the public internet. Do not put provider credentials in Angular build variables or frontend code.
 
-A managed Docker web-service host can use the root `Dockerfile` directly. Configure its health-check path as `/api/health` and add the same environment variables through its secret/environment settings. The host must pass the assigned `PORT` variable to the container; the Docker command reads it.
+### Deploy on Render (Free)
 
-## 7. Current limitations to understand before production
+A Render Blueprint is included at the repository root as `render.yaml`. It configures one Docker web service on the Free plan, in Singapore, from the `fix/m0-stabilize-vertical-slice` branch. It uses the root Dockerfile and Docker build context, sets the HTTP health check to `/api/health`, and binds the app to Render's `PORT=10000`.
 
-- Searches and extracted results are stored in an in-process dictionary. A container restart loses them.
+**Dashboard deployment using the Blueprint:**
+
+1. Sign in to [Render](https://dashboard.render.com/).
+2. Choose **New → Blueprint** and connect the GitHub repository `pratikdevelop/ai-shopping-agent`.
+3. Select branch `fix/m0-stabilize-vertical-slice` (the branch containing `render.yaml`).
+4. Review the service configuration. It should show Docker, Free, Singapore, and health check path `/api/health`.
+5. Create the Blueprint/service and wait for the first image build and deploy to finish.
+6. Open the service's **Environment** page and add the secret values below, then save and redeploy if Render does not automatically restart the service.
+
+Set these in Render's Environment page (never put actual credentials in `render.yaml` or Git):
+
+| Key | When to set it |
+|---|---|
+| `NVIDIA_API_KEY` | Required when `LLM_PROVIDER=nvidia` (the Blueprint default) |
+| `GROQ_API_KEY` | Required only when `LLM_PROVIDER=groq` |
+| `LANGSMITH_API_KEY` | Required for the configured LangSmith/Fleet connection |
+| `LANGSMITH_TENANT_ID` | Add the workspace tenant ID if the Fleet configuration requires it |
+| `LANGSMITH_ORGANIZATION_ID` | Add the organization ID if the Fleet configuration requires it |
+| `LANGSMITH_USER_ID` | Add the LangSmith user ID if the Fleet configuration requires it |
+
+The Blueprint already sets `APP_ENV=production`, `PORT=10000`, `FRONTEND_DIST_DIR=/app/static`, `WEB_CONCURRENCY=1` and `LLM_PROVIDER=nvidia`. Change the provider setting in Render if you prefer Groq. Do not add a second start command: Render should use the Dockerfile's CMD, which reads the assigned `PORT`.
+
+After deployment, open the Render-provided `https://<service-name>.onrender.com` URL. Check `/api/health` first, then `/docs`, and finally run a real shopping search from the UI or API. The Docker image currently serves the Angular UI and FastAPI backend together; you do not need a separate Render frontend service for this deployment.
+
+For future updates, push commits to `fix/m0-stabilize-vertical-slice`; Render's Blueprint uses automatic deploys for that branch. Keep `WEB_CONCURRENCY=1` and do not create additional service instances until search state is moved out of process memory.
+
+## 7. Render Free plan limitations
+
+- Render Free web services spin down after 15 minutes without inbound traffic. The first request after sleep can take about a minute while the service wakes.
+- Render provides 750 Free instance hours per workspace per calendar month; spun-down time does not consume instance hours. Free services can be restarted by Render.
+- The Free instance has 0.1 CPU and 512 MB RAM. LangChain/Fleet initialization and real research calls may be constrained by this small instance; inspect deploy/runtime logs for memory kills or timeouts.
+- The filesystem is ephemeral and Free web services cannot attach persistent disks. Searches and extracted results are also stored in an in-process dictionary, so a restart loses them.
 - Keep one Uvicorn worker and one app instance. Do not add replicas or horizontal scaling until search state is moved to shared persistence.
 - Search execution currently waits for the LangGraph run to finish; durable background jobs and live progress updates are not implemented.
 - The API health endpoint is a liveness check. It does not call the selected LLM provider or Fleet tools.
@@ -140,7 +171,7 @@ A managed Docker web-service host can use the root `Dockerfile` directly. Config
 - Configure provider and Fleet tool credentials before relying on live searches. The image does not contain secrets.
 - For persistent search history, multi-instance deployment and price tracking, a database and a shared job architecture are still required. They are not silently added by this single-server Docker setup.
 
-## 8. Useful commands
+## 8. Other application limitations
 
 ```bash
 # Follow logs
@@ -155,3 +186,6 @@ docker compose up -d --build
 # Check API liveness from the server
 curl http://127.0.0.1:8000/api/health
 ```
+
+
+## 9. Useful commands
