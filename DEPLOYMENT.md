@@ -23,15 +23,14 @@ The runtime uses one Uvicorn worker by default. Keep `WEB_CONCURRENCY=1` for now
 
 ## 2. Configure the environment
 
-On the server, clone the repository and enter its root directory. For deployment before the changes are merged to `main`, check out the development branch:
+On the server, clone the repository and enter its root directory. For the normal deployment, use `main`:
 
 ```bash
 git clone https://github.com/pratikdevelop/ai-shopping-agent.git
 cd ai-shopping-agent
-git checkout fix/m0-stabilize-vertical-slice
+git checkout main
 ```
 
-When the accumulated changes have been reviewed and merged, deploy from `main` instead.
 
 Create the environment file:
 
@@ -130,13 +129,13 @@ For a public production server, use a domain with HTTPS through a reverse proxy 
 
 ### Deploy on Render (Free)
 
-A Render Blueprint is included at the repository root as `render.yaml`. It configures one Docker web service on the Free plan, in Singapore, from the `fix/m0-stabilize-vertical-slice` branch. It uses the root Dockerfile and Docker build context, sets the HTTP health check to `/api/health`, and binds the app to Render's `PORT=10000`.
+A Render Blueprint is included at the repository root as `render.yaml`. It configures one Docker web service on the Free plan, in Singapore, from the `main` branch. It uses the root Dockerfile and Docker build context, sets the HTTP health check to `/api/health`, and binds the app to Render's `PORT=10000`.
 
 **Dashboard deployment using the Blueprint:**
 
 1. Sign in to [Render](https://dashboard.render.com/).
 2. Choose **New → Blueprint** and connect the GitHub repository `pratikdevelop/ai-shopping-agent`.
-3. Select branch `fix/m0-stabilize-vertical-slice` (the branch containing `render.yaml`).
+3. Select branch `main`.
 4. Review the service configuration. It should show Docker, Free, Singapore, and health check path `/api/health`.
 5. Create the Blueprint/service and wait for the first image build and deploy to finish.
 6. Open the service's **Environment** page and add the secret values below, then save and redeploy if Render does not automatically restart the service.
@@ -156,7 +155,7 @@ The Blueprint already sets `APP_ENV=production`, `PORT=10000`, `FRONTEND_DIST_DI
 
 After deployment, open the Render-provided `https://<service-name>.onrender.com` URL. Check `/api/health` first, then `/docs`, and finally run a real shopping search from the UI or API. The Docker image currently serves the Angular UI and FastAPI backend together; you do not need a separate Render frontend service for this deployment.
 
-For future updates, push commits to `fix/m0-stabilize-vertical-slice`; Render's Blueprint uses automatic deploys for that branch. Keep `WEB_CONCURRENCY=1` and do not create additional service instances until search state is moved out of process memory.
+For future updates, push commits to `main`; Render's Blueprint uses automatic deploys for that branch. Keep `WEB_CONCURRENCY=1` and do not create additional service instances until search state is moved out of process memory.
 
 ## 7. Render Free plan limitations
 
