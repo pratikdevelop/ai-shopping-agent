@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 2 December 2026  
-**Delivery status:** M0 runtime verification remains outstanding. M1 typed deal schemas and conservative Markdown candidate extraction are implemented; direct page-evidence mapping and full project test execution remain pending.  
+**Delivery status:** M0 runtime verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added; Docker, frontend and full test execution remain pending.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -59,7 +59,7 @@ The following reflects the repository after the Vercel services configuration an
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
-| Vercel deployment | Root vercel.json defines FastAPI service app, Angular service ai-shopping-agen, /api rewrites to FastAPI and a catch-all rewrite to Angular. Angular calls the same-origin API path; no private service binding is needed for browser-to-API calls. PR #2 was merged after owner confirmation. | Set the Vercel project Framework Preset to Services and verify with vercel dev -L or a preview deployment. |
+| Deployment options | Root vercel.json retains the two-service Vercel deployment. A multi-stage Dockerfile now builds Angular 22, installs the locked Python/LangChain/Fleet environment and packages both into one FastAPI runtime. Docker Compose starts a single service/container; FastAPI serves the SPA and /api routes from the same origin. | Run a Docker build and container smoke test. Configure server secrets and HTTPS/reverse proxy. The Vercel Services preset is still required only when choosing the Vercel deployment path. |
 | Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
@@ -75,7 +75,7 @@ The following reflects the repository after the Vercel services configuration an
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Partially configured** | Vercel multi-service config is merged. Dashboard Services preset and deployment verification remain pending; durable workers, rate limits, SSRF controls, auth, CI and operations are outstanding. |
+| 9 — Production hardening and deployment | **Packaging implemented; verification pending** | Existing Vercel multi-service config is retained, and a single-container Docker deployment is now defined with the Angular app served by FastAPI. Docker build and live smoke test remain pending; TLS/reverse proxy, durable workers, persistence, rate limits, auth, CI and operations remain outstanding. |
 
 ## 4. Delivery priorities
 
@@ -189,6 +189,11 @@ Tasks:
 
 **Priority:** P2 — before public production use
 
+- [x] Add a multi-stage Dockerfile that builds Angular 22 and packages the existing FastAPI/LangChain/LangGraph/Fleet backend into one runtime container.
+- [x] Add Docker Compose for a single app service, non-root runtime, container health check and one-worker default.
+- [x] Add .dockerignore rules so local environments, credentials, virtualenvs and frontend build artifacts are excluded from the Docker build context.
+- [x] Add a single-server deployment guide covering provider/Fleet secrets, build/start/update commands, health checks and current single-process limitations.
+- [ ] Build the Docker image and run the combined frontend/API smoke tests in CI or on the target server.
 - [ ] Move long-running searches to a durable queue/worker; introduce Redis only when justified by the chosen job/cache architecture.
 - [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
@@ -235,4 +240,4 @@ A roadmap task is Done only when all applicable conditions are true:
 
 ## 8. Next action
 
-Continue M1 by mapping successful URL-reader results to exact product URLs and supported fields, then add exact-variant consistency checks and API/extractor tests. The Angular candidate table is intentionally not a verified-deal comparison. In parallel, complete M0 runtime verification by running backend tests, the Angular production build, CLI/provider checks, and Vercel local multi-service routing in the project environment. Do not mark values verified based on report text alone.
+Next, run the Docker build and combined app smoke tests, execute the full backend suite and Angular production build, then correct any failures. After deployment packaging is verified, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
