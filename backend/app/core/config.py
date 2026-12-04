@@ -5,6 +5,12 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+# Load local development settings before reading APP_ENV/CORS configuration.
+# Container/hosting environment variables take precedence over values in .env.
+load_dotenv()
+
 APP_NAME = os.getenv("APP_NAME", "AI Shopping & Deal-Finder API")
 APP_VERSION = os.getenv("APP_VERSION", "0.1.0")
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
