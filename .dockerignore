@@ -22,10 +22,12 @@ venv311
 htmlcov
 
 # Frontend dependencies/build output (rebuilt in Docker)
-ai-shopping-agen/node_modules
+**/node_modules
 ai-shopping-agen/dist
 ai-shopping-agen/.angular
 
 # Logs and OS files
 *.log
+*.pem
+*.key
 .DS_Store
