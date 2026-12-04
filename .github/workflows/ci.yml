@@ -1,0 +1,72 @@
+name: Backend and single-server deployment checks
+
+on:
+  push:
+    branches:
+      - main
+      - fix/m0-stabilize-vertical-slice
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend tests (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: python -m pip install --upgrade "uv==0.13.9"
+
+      - name: Install locked backend dependencies
+        run: uv sync --frozen --no-install-project
+
+      - name: Run backend tests
+        run: uv run --no-sync pytest backend/tests -q
+
+  frontend-build:
+    name: Angular production build (Node 24)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-shopping-agen
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ai-shopping-agen/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Angular for production
+        run: npm run build
+
+  docker-build:
+    name: Build combined single-server image
+    runs-on: ubuntu-latest
+    needs:
+      - backend-tests
+      - frontend-build
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --tag ai-shopping-agent:ci .
