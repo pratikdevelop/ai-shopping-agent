@@ -172,38 +172,23 @@ def test_invalid_search_payload_is_rejected() -> None:
 
 
 
-def test_combined_server_serves_angular_index_and_assets(tmp_path, monkeypatch) -> None:
-    (tmp_path / "index.html").write_text("<main>DealFinder UI</main>", encoding="utf-8")
-    (tmp_path / "main.js").write_text("console.log('ui');", encoding="utf-8")
-    monkeypatch.setenv("FRONTEND_DIST_DIR", str(tmp_path))
 
-    root_response = client.get("/")
-    asset_response = client.get("/main.js")
-    angular_route_response = client.get("/search/iphone")
-
-    assert root_response.status_code == 200
-    assert "DealFinder UI" in root_response.text
-    assert asset_response.status_code == 200
-    assert "console.log" in asset_response.text
-    assert angular_route_response.status_code == 200
-    assert "DealFinder UI" in angular_route_response.text
-
-
-def test_missing_api_route_does_not_fall_back_to_angular_index(tmp_path, monkeypatch) -> None:
-    (tmp_path / "index.html").write_text("<main>DealFinder UI</main>", encoding="utf-8")
-    monkeypatch.setenv("FRONTEND_DIST_DIR", str(tmp_path))
-
-    response = client.get("/api/v1/does-not-exist")
-
-    assert response.status_code == 404
-    assert "DealFinder UI" not in response.text
-
-
-def test_missing_frontend_build_keeps_local_api_root_helpful(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("FRONTEND_DIST_DIR", str(tmp_path / "not-built"))
-
+def test_backend_root_returns_service_information() -> None:
     response = client.get("/")
 
     assert response.status_code == 200
+    assert response.json()["status"] == "ok"
     assert response.json()["service"] == "AI Shopping & Deal-Finder API"
-    assert response.json()["docs"] == "/docs"
+    assert response.json()["health"] == "/api/health"
+
+
+def test_cors_origins_parse_configured_frontend_and_local_hosts(monkeypatch) -> None:
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        "https://ai-shopping-agent-tan.vercel.app,http://localhost:4200",
+    )
+
+    assert get_cors_origins() == [
+        "https://ai-shopping-agent-tan.vercel.app",
+        "http://localhost:4200",
+    ]
