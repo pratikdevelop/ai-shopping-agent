@@ -3,7 +3,9 @@
   "services": {
     "ai-shopping-agen": {
       "root": "ai-shopping-agen",
-      "framework": "angular"
+      "framework": "angular",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist/ai-shopping-agen/browser"
     }
   },
   "rewrites": [
