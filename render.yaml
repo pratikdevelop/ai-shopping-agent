@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: ai-shopping-agent-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: fix/m0-stabilize-vertical-slice
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: FRONTEND_DIST_DIR
+        value: /app/static
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: LLM_PROVIDER
+        value: nvidia
