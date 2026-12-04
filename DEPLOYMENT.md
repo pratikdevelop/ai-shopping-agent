@@ -84,7 +84,33 @@ The container exposes port 8000. To use a different host port, set `APP_PORT` be
 APP_PORT=8080 docker compose up -d --build
 ```
 
-## 4. Update after a code change
+## 4. Run a first shopping search
+
+After the health endpoint responds, test the actual agent path. This request may take longer than a normal API call because the current endpoint waits for LangGraph research to finish:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/shopping/search \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "query": "Laptop under INR 60000 with 16GB RAM and 512GB SSD",
+    "budget_amount": "60000",
+    "currency": "INR",
+    "country": "India",
+    "condition": "new",
+    "preferred_retailers": [
+      "Amazon India",
+      "Flipkart",
+      "Croma",
+      "Reliance Digital",
+      "Vijay Sales"
+    ],
+    "include_local_stores": false
+  }'
+```
+
+Check the returned `status`, `warnings`, `answer` and `deals`. Report-derived structured rows are still labelled unverified until direct product-page evidence is attached. If the request fails while `/api/health` works, inspect `docker compose logs -f app` and verify the model-provider key, LangSmith credentials and Fleet tool connections.
+
+## 5. Update after a code change
 
 ```bash
 git pull
@@ -98,13 +124,13 @@ To stop the app:
 docker compose down
 ```
 
-## 5. Put a domain and HTTPS in front
+## 6. Put a domain and HTTPS in front
 
 For a public production server, use a domain with HTTPS through a reverse proxy such as Caddy or Nginx. Forward requests to the container on port 8000, allow inbound HTTPS at the firewall, and avoid exposing the API over plain HTTP to the public internet. Do not put provider credentials in Angular build variables or frontend code.
 
 A managed Docker web-service host can use the root `Dockerfile` directly. Configure its health-check path as `/api/health` and add the same environment variables through its secret/environment settings. The host must pass the assigned `PORT` variable to the container; the Docker command reads it.
 
-## 6. Current limitations to understand before production
+## 7. Current limitations to understand before production
 
 - Searches and extracted results are stored in an in-process dictionary. A container restart loses them.
 - Keep one Uvicorn worker and one app instance. Do not add replicas or horizontal scaling until search state is moved to shared persistence.
@@ -114,7 +140,7 @@ A managed Docker web-service host can use the root `Dockerfile` directly. Config
 - Configure provider and Fleet tool credentials before relying on live searches. The image does not contain secrets.
 - For persistent search history, multi-instance deployment and price tracking, a database and a shared job architecture are still required. They are not silently added by this single-server Docker setup.
 
-## 7. Useful commands
+## 8. Useful commands
 
 ```bash
 # Follow logs
