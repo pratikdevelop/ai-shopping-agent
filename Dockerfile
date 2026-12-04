@@ -1,18 +1,5 @@
-# Build Angular once, then serve its static browser output from FastAPI.
-FROM node:24-bookworm-slim AS frontend-builder
-
-WORKDIR /workspace/ai-shopping-agen
-COPY ai-shopping-agen/package.json ai-shopping-agen/package-lock.json ./
-RUN npm ci
-COPY ai-shopping-agen/ ./
-RUN npm run build
-
-
-# Shared Python base keeps the build and runtime interpreter identical.
-FROM python:3.12-slim AS python-base
-
-# Install the locked Python/LangChain/Fleet environment.
-FROM python-base AS python-deps
+# Backend-only image for the Render Web Service.
+FROM python:3.12-slim AS python-deps
 
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
@@ -29,13 +16,11 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 
-# Small runtime image: one FastAPI process serves /api and the Angular app.
-FROM python-base AS runtime
+FROM python:3.12-slim AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     APP_ENV=production \
-    FRONTEND_DIST_DIR=/app/static \
     WEB_CONCURRENCY=1 \
     PORT=8000 \
     PATH=/app/.venv/bin:$PATH
@@ -47,8 +32,6 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=python-deps /app/.venv /app/.venv
 COPY --chown=10001:10001 . /app
-COPY --from=frontend-builder --chown=10001:10001 \
-    /workspace/ai-shopping-agen/dist/ai-shopping-agen/browser /app/static
 
 RUN useradd --system --uid 10001 --create-home appuser \
     && chown -R appuser:appuser /app
