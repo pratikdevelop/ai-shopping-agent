@@ -171,7 +171,7 @@ For future updates, push commits to `fix/m0-stabilize-vertical-slice`; Render's 
 - Configure provider and Fleet tool credentials before relying on live searches. The image does not contain secrets.
 - For persistent search history, multi-instance deployment and price tracking, a database and a shared job architecture are still required. They are not silently added by this single-server Docker setup.
 
-## 8. Other application limitations
+## 8. Useful commands
 
 ```bash
 # Follow logs
@@ -186,6 +186,3 @@ docker compose up -d --build
 # Check API liveness from the server
 curl http://127.0.0.1:8000/api/health
 ```
-
-
-## 9. Useful commands
