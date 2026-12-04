@@ -14,9 +14,11 @@ services:
         value: production
       - key: PORT
         value: "10000"
-      - key: FRONTEND_DIST_DIR
-        value: /app/static
       - key: WEB_CONCURRENCY
         value: "1"
       - key: LLM_PROVIDER
         value: nvidia
+      - key: LANGSMITH_TRACING
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://ai-shopping-agent-tan.vercel.app
