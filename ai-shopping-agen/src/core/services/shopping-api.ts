@@ -2,6 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+declare global {
+  interface Window {
+    __APP_CONFIG__?: {
+      apiBaseUrl?: string;
+    };
+  }
+}
+
 export interface ProductSearchRequest {
   query: string;
   budget_amount: number | null;
@@ -106,7 +114,11 @@ export interface SearchDealsResponse {
 @Injectable({ providedIn: 'root' })
 export class ShoppingApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = '/api/v1/shopping';
+  private readonly apiOrigin =
+    typeof window !== 'undefined'
+      ? (window.__APP_CONFIG__?.apiBaseUrl ?? '').replace(/\/+$/, '')
+      : '';
+  private readonly baseUrl = `${this.apiOrigin}/api/v1/shopping`;
 
   createSearch(payload: ProductSearchRequest): Observable<SearchStatusResponse> {
     return this.http.post<SearchStatusResponse>(`${this.baseUrl}/search`, payload);
