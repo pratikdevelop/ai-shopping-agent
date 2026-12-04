@@ -1,7 +1,7 @@
 # AI Shopping & Deal-Finder Agent — Living Development Roadmap
 
 **Roadmap version:** 1.0  
-**Last reviewed:** 2 December 2026  
+**Last reviewed:** 4 December 2026  
 **Delivery status:** M0 runtime verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added; Docker, frontend and full test execution remain pending.  
 **Primary market:** India  
 **Frontend:** Angular 22  
@@ -45,7 +45,7 @@ Keep the existing Python agent, Fleet export, skills and CLI. The production web
 
 ## 3. Current repository baseline
 
-The following reflects the repository after the Vercel services configuration and first M0 code updates on 2 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Vercel local development and live retailer research have not yet been executed in a project runtime.
+The following reflects the repository after the first M1 structured-deal work and single-server Docker packaging on 4 December 2026. Code was reviewed through GitHub. Backend tests, Angular build, Docker image build, Vercel local development and live retailer research have not yet been executed in a project runtime.
 
 | Area | Current implementation | Remaining gap |
 |---|---|---|
