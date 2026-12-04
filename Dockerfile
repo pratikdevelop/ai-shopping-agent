@@ -8,8 +8,11 @@ COPY ai-shopping-agen/ ./
 RUN npm run build
 
 
+# Shared Python base keeps the build and runtime interpreter identical.
+FROM python:3.12-slim AS python-base
+
 # Install the locked Python/LangChain/Fleet environment.
-FROM python:3.12-slim AS python-deps
+FROM python-base AS python-deps
 
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
@@ -27,7 +30,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 
 # Small runtime image: one FastAPI process serves /api and the Angular app.
-FROM python:3.12-slim AS runtime
+FROM python-base AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
