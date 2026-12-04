@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 4 December 2026  
-**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added. GitHub Actions has passed the full backend test suite and Angular production build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; the Docker-image job for that commit is still running.  
+**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added. GitHub Actions passed the full backend test suite, Angular production build and combined Docker image build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. Starting the image on an actual server and testing the public URL remain outstanding.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -59,7 +59,7 @@ The following reflects the repository after the first M1 structured-deal work an
 | Angular API connection | ShoppingApi uses the same-origin /api/v1/shopping path, and angular.json loads the existing proxy.conf.json for the development server. | Verify the proxy and frontend-to-backend request with both processes running together. |
 | Search lifecycle | POST, status lookup and deals lookup routes exist. The comparison table is parsed into typed candidate deals retained by the process-local registry and returned from both search and deals responses. The POST waits for the agent response. | Candidate values remain unverified until direct page evidence is mapped to the exact fields. No durable background worker, live progress polling or persistence. |
 | Repository hygiene and docs | Root .gitignore excludes environment files, Python caches and local build artifacts. Tracked root Python bytecode has been removed; README-backend.md now documents the LangGraph-backed API and its real limitations. | Confirm regenerated caches remain ignored and keep setup docs synchronized. |
-| Deployment options | Root vercel.json retains the two-service Vercel deployment. A multi-stage Dockerfile now builds Angular 22, installs the locked Python/LangChain/Fleet environment and packages both into one FastAPI runtime. Docker Compose starts a single service/container; FastAPI serves the SPA and /api routes from the same origin. | Run a Docker build and container smoke test. Configure server secrets and HTTPS/reverse proxy. The Vercel Services preset is still required only when choosing the Vercel deployment path. |
+| Deployment options | Root vercel.json retains the two-service Vercel deployment. A multi-stage Dockerfile builds Angular 22, installs the locked Python/LangChain/Fleet environment and packages both into one FastAPI runtime. Docker Compose starts one service/container; FastAPI serves the SPA and /api routes from the same origin. The Docker image build passed in CI. | Launch the image on an actual server and verify the public frontend/API URL. Configure server secrets and HTTPS/reverse proxy. The Vercel Services preset is still required only when choosing the Vercel deployment path. |
 | Persistence, identity, tracking | Not implemented. | MongoDB repositories, authentication, saved products and price tracking remain later milestones. |
 
 ### Phase status
@@ -75,7 +75,7 @@ The following reflects the repository after the first M1 structured-deal work an
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Packaging implemented; verification pending** | Existing Vercel multi-service config is retained, and a single-container Docker deployment is now defined with the Angular app served by FastAPI. Docker build and live smoke test remain pending; TLS/reverse proxy, durable workers, persistence, rate limits, auth, CI and operations remain outstanding. |
+| 9 — Production hardening and deployment | **Docker build passing; host deployment pending** | Existing Vercel multi-service config is retained, and the single-container Docker image builds successfully in CI with Angular served by FastAPI. Actual VPS/hosting deployment and live search smoke test remain pending; TLS/reverse proxy, durable workers, persistence, rate limits, auth and operations remain outstanding. |
 
 ## 4. Delivery priorities
 
@@ -121,7 +121,7 @@ Tasks:
 - [x] Add field-level evidence references and timezone-aware checked_at timestamps to the schema contract.
 - [x] Implement deterministic Decimal-based standard-price calculation. Every component must have field-level evidence from a verified retailer/brand page or offer terms. Unknown shipping, fees, discounts or unsupported sources keep the standard payable price unknown; conditional offers are not subtracted.
 - [x] Calculate Value Score only from verified retailer/brand-page rating and review-count evidence; search-result snippets alone are insufficient.
-- [ ] Execute schema, extractor, agent-service and API tests in the full project environment, then run the complete backend suite. The last isolated schema-only harness run passed 20 tests with Python 3.13 and Pydantic 2.13.5; it did not exercise the repository integration or the later parser/API/UI wiring.
+- [x] Execute schema, extractor, agent-service and API tests in the project CI environment; the complete `backend/tests` suite passed on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae` (Python 3.12).
 - [x] Parse supported Markdown comparison-table rows into typed, explicitly unverified deal candidates; preserve row URLs as NOT_VERIFIED source evidence and never promote reported values to verified facts.
 - [ ] Map successful page-reader outputs to the exact product URL and fields they support; only then elevate field-level verification status.
 - [x] Treat unknown shipping/fees/discounts as unknown; never silently convert missing values to zero.
@@ -195,7 +195,8 @@ Tasks:
 - [x] Add Docker Compose for a single app service, non-root runtime, container health check and one-worker default.
 - [x] Add .dockerignore rules so local environments, credentials, virtualenvs and frontend build artifacts are excluded from the Docker build context.
 - [x] Add a single-server deployment guide covering provider/Fleet secrets, build/start/update commands, health checks and current single-process limitations.
-- [ ] Build the Docker image and run the combined frontend/API smoke tests in CI or on the target server.
+- [x] Build the combined Docker image in GitHub Actions on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; the backend tests (including combined SPA/API routing tests), Angular production build and Docker image build all passed.
+- [ ] Deploy/start the image on the target server and verify the public frontend, API health endpoint and a real LangGraph shopping search.
 - [ ] Move long-running searches to a durable queue/worker; introduce Redis only when justified by the chosen job/cache architecture.
 - [ ] Add rate limiting, request-size limits, auth hardening, SSRF protection and production CORS allowlists.
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
@@ -238,8 +239,9 @@ A roadmap task is Done only when all applicable conditions are true:
 | 2 Dec 2026 | Created and merged the living roadmap. |
 | 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
 | 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
-| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. The prior isolated harness passed 20 schema tests only; parser/API/service tests, Angular build and full project suite remain to be executed. |
+| 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. |
+| 4 Dec 2026 | Single-server Docker deployment: multi-stage image packages Angular 22 and the locked Python/FastAPI/LangChain/LangGraph/Fleet environment; FastAPI serves both UI and API from one origin. GitHub Actions run `47319110248` passed all three jobs on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`: complete backend test suite, Angular production build and combined Docker image build. No VPS/hosting deployment or live-provider/Fleet search has been run yet. |
 
 ## 8. Next action
 
-Next, run the Docker build and combined app smoke tests, execute the full backend suite and Angular production build, then correct any failures. After deployment packaging is verified, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
+Next, deploy the already-built single-container image to the chosen Docker host, configure the provider and LangSmith/Fleet secrets, then verify the public frontend/API and a real shopping search. After the live deployment check, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
