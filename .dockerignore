@@ -21,10 +21,11 @@ venv311
 .coverage
 htmlcov
 
-# Frontend dependencies/build output (rebuilt in Docker)
+# Frontend is hosted independently on Vercel
+ai-shopping-agen
 **/node_modules
-ai-shopping-agen/dist
-ai-shopping-agen/.angular
+**/dist
+**/.angular
 
 # Logs and OS files
 *.log
