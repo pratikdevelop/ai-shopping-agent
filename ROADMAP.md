@@ -2,7 +2,7 @@
 
 **Roadmap version:** 1.0  
 **Last reviewed:** 4 December 2026  
-**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging is added. GitHub Actions passed the full backend test suite, Angular production build and combined Docker image build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. Starting the image on an actual server and testing the public URL remain outstanding.  
+**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Single-server Docker packaging and a Render Free Blueprint are added on the development branch. GitHub Actions previously passed the full backend test suite, Angular production build and combined Docker image build on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`; a fresh CI run for the Render deployment changes is queued. The Render service has not yet been created or deployed, and public URL/live search verification remain outstanding.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -75,7 +75,7 @@ The following reflects the repository after the first M1 structured-deal work an
 | 6 — Specialized graph and pricing engine | **Not started** | The current graph is invoked as one agent; focused typed nodes and deterministic business logic remain future work. |
 | 7 — Persistence and user accounts | **Not started** | Search records are held in process memory. |
 | 8 — Price tracking and notifications | **Not started** | No watchlists, history or notification workflow. |
-| 9 — Production hardening and deployment | **Docker build passing; host deployment pending** | Existing Vercel multi-service config is retained, and the single-container Docker image builds successfully in CI with Angular served by FastAPI. Actual VPS/hosting deployment and live search smoke test remain pending; TLS/reverse proxy, durable workers, persistence, rate limits, auth and operations remain outstanding. |
+| 9 — Production hardening and deployment | **Docker/Render configuration prepared; deployment pending** | Existing Vercel multi-service config is retained. The single-container image and Render Free Blueprint are committed; Render's Free web service has not yet been created. Deployment, secret configuration, public URL and live search checks remain pending; durability, rate limits, auth and operational hardening are still outstanding. |
 
 ## 4. Delivery priorities
 
@@ -202,6 +202,9 @@ Tasks:
 - [ ] Centralize secrets in environment/secret management; keep .env files out of Git.
 - [ ] Add structured logs, correlation/search IDs, metrics, error monitoring and LangSmith tracing.
 - [x] Add CI for backend tests, Angular production build and single-server Docker image build.
+- [x] Add a Render Blueprint for a Free Docker web service in Singapore, pinned to the development branch, using `/api/health` and Render's `PORT=10000`.
+- [ ] Create/deploy the Render service, add model-provider and LangSmith/Fleet credentials, and verify `/`, `/api/health`, `/docs` and one real shopping search.
+- [ ] Check the real memory/timeout behavior of LangChain/Fleet research on Render's Free 0.1-CPU/512-MB instance; upgrade the instance if the agent is killed or cannot complete reliably.
 - [ ] Add formatting, dependency vulnerability and security checks to CI.
 - [ ] Configure HTTPS, deployment, backups, recovery and operational runbooks.
 - [ ] Define cache TTLs and show source freshness so cached prices are never described as live.
@@ -241,8 +244,8 @@ A roadmap task is Done only when all applicable conditions are true:
 | 2 Dec 2026 | Confirmed and merged Vercel multi-service deployment configuration: FastAPI service app on /api and Angular service ai-shopping-agen on all remaining paths; no internal binding is needed because the browser calls the public same-origin API route. The Vercel dashboard Framework Preset still needs to be set to Services and deployment tested. |
 | 2 Dec 2026 | M0 code progress: removed nine tracked root Python bytecode files; replaced obsolete placeholder API tests with mocked graph lifecycle tests; added focused agent-service tests for prompt date, extraction, tool evidence and answer-quality validation; confirmed the Angular same-origin API/proxy changes from the Vercel PR; refreshed README-backend.md. Tests/build/CLI/live research have not been run in a project runtime, so M0 remains in progress. |
 | 2 Dec 2026 | M1 foundation: added typed deal, offer, product identity and source evidence schemas; deterministic source-gated payable price and Value Score calculations; conservative Markdown candidate extraction; typed deals propagation through the API registry/responses; Angular candidate-only display; and tests for parser, service and API propagation. |
-| 4 Dec 2026 | Single-server Docker deployment: multi-stage image packages Angular 22 and the locked Python/FastAPI/LangChain/LangGraph/Fleet environment; FastAPI serves both UI and API from one origin. GitHub Actions run `47319110248` passed all three jobs on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`: complete backend test suite, Angular production build and combined Docker image build. No VPS/hosting deployment or live-provider/Fleet search has been run yet. |
+| 4 Dec 2026 | Single-server Docker deployment: multi-stage image packages Angular 22 and the locked Python/FastAPI/LangChain/LangGraph/Fleet environment; FastAPI serves both UI and API from one origin. GitHub Actions run `47319110248` passed all three jobs on commit `ad22148d5c426b876bf15f637606f0ab2b82d8ae`. Added `render.yaml` for a Free Docker web service in Singapore, pinned to `fix/m0-stabilize-vertical-slice`, plus Render setup instructions and Free-plan limitations in `DEPLOYMENT.md`. CI run `47320755298` for the Render changes was queued at the time of this update. No Render service or live-provider/Fleet search has been deployed yet. |
 
 ## 8. Next action
 
-Next, deploy the already-built single-container image to the chosen Docker host, configure the provider and LangSmith/Fleet secrets, then verify the public frontend/API and a real shopping search. After the live deployment check, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
+Next, create the Render Blueprint from this branch, add the selected model-provider key and LangSmith/Fleet secrets in Render's Environment settings, and verify the generated public URL, `/api/health`, `/docs` and one live shopping search. Treat Render Free as a test deployment: it sleeps after 15 idle minutes, has 0.1 CPU/512 MB RAM and no persistent disk. After deployment validation, continue M1 by mapping successful URL-reader results to exact product URLs and supported fields. The candidate table is intentionally not a verified-deal comparison. Do not mark values verified based on report text alone.
