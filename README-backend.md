@@ -51,7 +51,9 @@ Follow [DEPLOYMENT.md](DEPLOYMENT.md) for the full Render backend and Vercel fro
 
 **Render backend:** create the Blueprint from the root `render.yaml` on branch `main`, then add `NVIDIA_API_KEY` (or the selected provider key), `LANGSMITH_API_KEY`, and the Fleet tenant/organization/user IDs in Render's Environment settings. The Blueprint configures the production Vercel CORS origin.
 
-**Vercel frontend:** keep the existing project connected to this repository, use the Services framework preset (the root `vercel.json` defines one Angular service rooted at `ai-shopping-agen`), and set `AI_SHOPPING_API_URL` to the Render service's public origin. Redeploy after adding the variable. Do not put provider credentials in Vercel.
+**Vercel frontend:** keep the existing project connected to this repository, use the Services framework preset (the root `vercel.json` defines one Angular service rooted at `ai-shopping-agen`), set its Production Branch to `main` under **Settings → Environments → Production → Branch Tracking**, and set `AI_SHOPPING_API_URL` to the Render service's public origin. Non-main branches remain Preview deployments. Redeploy after adding the variable. Do not put provider credentials in Vercel.
+
+**Production backend deployment:** Render is pinned to `main` in `render.yaml` and uses `autoDeployTrigger: checksPass`, so production deploys wait for GitHub CI checks to pass. Confirm the Render service's linked branch is `main` and its Auto-Deploy setting is **After CI Checks Pass**.
 
 ## API endpoints
 
