@@ -66,7 +66,7 @@ def _is_query_placeholder(value: str, request: ProductSearchRequest) -> bool:
     # broad shopping instructions echoed into the product/variant column.
     return bool(
         re.match(
-            r"^(?:find|search|compare|recommend|suggest|show|look for|best|top)\\b",
+            r"^(?:find|search|compare|recommend|suggest|show|look for|best|top)\b",
             cleaned,
             flags=re.IGNORECASE,
         )
