@@ -43,14 +43,14 @@ def build_research_prompt(request: ProductSearchRequest) -> str:
         "",
         "REQUIRED REPORT FORMAT",
         "1. Product overview: exact product, variant, condition, location, budget, and the exact research date above.",
-        "2. Retailer comparison: provide a Markdown table with one row for every preferred retailer. Use these exact column headers so the API can safely parse candidate rows: Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link. Use 'Not verified' for missing evidence. Do not infer a zero shipping cost or zero fee; write 'Not verified' unless the page explicitly confirms free shipping or no fee.",
+        "2. Retailer comparison: provide a Markdown product table only for concrete matching product listings actually discovered. Include a retailer only when at least one real product listing was found. Never create placeholder rows just to represent preferred retailers, and never copy the user query, category, retailer name, or a generic search description into the exact product/variant field. If no usable listing is found, say so plainly and do not create product rows. Use these exact column headers so the API can safely parse candidate rows: Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link. Use 'Not verified' for missing evidence in an otherwise real listing. Do not infer a zero shipping cost or zero fee; write 'Not verified' unless the page explicitly confirms free shipping or no fee.",
         "3. Offer breakdown: separate instant bank discounts, coupons, cashback, exchange bonuses, and EMI offers. State eligibility, validity, and source. Do not subtract conditional benefits from the standard payable price.",
         "4. Local stores: only when requested, list stores in the requested city with official store-locator/product evidence. Clearly distinguish an actual retailer branch from an independent multi-brand shop. Do not claim stock without store-specific confirmation.",
         "5. Recommendations: identify the lowest verified standard payable price and the most trustworthy option only when evidence supports those conclusions. Otherwise say that no winner can yet be verified.",
         "6. Sources: provide direct clickable URLs. Do not cite fabricated or generic search URLs.",
         "",
         "COMPLETION RULES",
-        "- Include the comparison table even if every retailer row contains 'Not verified'.",
+        "- Include product comparison rows only for actual product listings discovered by a successful search. If no listings were found or search failed, state the limitation and return zero structured product rows; do not manufacture one row per preferred retailer.",
         "- Include at least one direct source URL for every verified retailer price or offer.",
         "- If live search fails or its results do not support a comparison, state that clearly and return a partial report. Never manufacture a completed comparison.",
         "- Do not use a historical research timestamp. The required timestamp is exactly the current date supplied above.",
@@ -131,6 +131,28 @@ def _extract_final_answer(result: Any) -> str:
     raise ShoppingAgentError("The LangGraph agent did not return a final text answer.")
 
 
+def _tool_result_is_successful(content: str, status: Any, is_error: bool) -> bool:
+    """Reject empty, explicitly failed, and empty-result tool responses."""
+    if not content.strip() or is_error:
+        return False
+
+    status_value = getattr(status, "value", status)
+    status_text = str(status_value or "").strip().lower()
+    if status_text in {"error", "failed", "failure", "cancelled", "canceled"}:
+        return False
+
+    normalized = content.strip().lower()
+    if normalized in {"[]", "{}", "null", "none", "no results", "no results found", "0 results"}:
+        return False
+    if re.match(
+        r"^(?:error|exception|failed|failure|tool unavailable|missing (?:api )?key|no api key)\b",
+        normalized,
+    ):
+        return False
+
+    return True
+
+
 def _observed_tool_activity(result: Any) -> tuple[set[str], set[str]]:
     """Return tool names called and tool names with non-empty result messages."""
     called: set[str] = set()
@@ -169,7 +191,7 @@ def _observed_tool_activity(result: Any) -> tuple[set[str], set[str]]:
         ):
             called.add(message_name.lower())
             content = _content_to_text(_message_content(message))
-            if content and status != "error" and not is_error:
+            if _tool_result_is_successful(content, status, is_error):
                 returned.add(message_name.lower())
 
     return called, returned
@@ -300,15 +322,25 @@ async def run_shopping_research(
             "A URL-reading tool call was observed, but no non-empty successful URL-reading result was found."
         )
 
-    try:
-        deals = extract_structured_deals(answer, request)
-    except Exception:
-        logger.exception("Could not safely extract structured deal rows from the agent report")
+    if not tavily_returned:
+        # Fail closed: an LLM-generated comparison table is not product evidence.
+        # Do not turn retailer placeholders into structured listings when live search failed.
         deals = []
         warnings.append(
-            "The report could not be converted into structured retailer rows. "
-            "Review the readable answer; no structured deals are available."
+            "Structured retailer rows were suppressed because no successful, non-empty "
+            "Tavily search result was observed. The readable answer is partial and is not "
+            "a verified product comparison."
         )
+    else:
+        try:
+            deals = extract_structured_deals(answer, request)
+        except Exception:
+            logger.exception("Could not safely extract structured deal rows from the agent report")
+            deals = []
+            warnings.append(
+                "The report could not be converted into structured retailer rows. "
+                "Review the readable answer; no structured deals are available."
+            )
 
     if deals:
         warnings.append(

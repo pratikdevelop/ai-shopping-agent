@@ -122,3 +122,29 @@ def test_rejects_naive_checked_at_timestamp() -> None:
 
     with pytest.raises(ValueError, match="must include a timezone"):
         extract_structured_deals("| Retailer | Product |\n|---|---|\n| Retailer A | Example Phone |", REQUEST, datetime(2026, 12, 2))
+
+
+
+def test_skips_rows_that_echo_broad_search_query_as_product_identity() -> None:
+    request = ProductSearchRequest(
+        query="Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD."
+    )
+    answer = """
+| Retailer | Exact product/variant | Listed price | Shipping | Direct source link |
+|---|---|---|---|---|
+| Amazon India | Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD. | Not verified | Not verified | Not verified |
+| Flipkart | Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD. | Not verified | Not verified | Not verified |
+"""
+
+    assert extract_structured_deals(answer, request, CHECKED_AT) == []
+
+
+def test_skips_rows_without_a_concrete_product_name() -> None:
+    answer = """
+| Retailer | Exact product/variant | Listed price | Shipping | Direct source link |
+|---|---|---|---|---|
+| Amazon India | Not verified | ₹55,000 | Free | https://amazon.example/product |
+| Flipkart | — | ₹54,000 | Free | https://flipkart.example/product |
+"""
+
+    assert extract_structured_deals(answer, REQUEST, CHECKED_AT) == []

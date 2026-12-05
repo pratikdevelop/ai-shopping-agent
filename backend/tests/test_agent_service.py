@@ -115,6 +115,27 @@ def test_observed_tool_activity_distinguishes_calls_from_successful_results() ->
     assert returned == {"tavily_web_search"}
 
 
+def test_observed_tool_activity_rejects_error_text_as_a_successful_result() -> None:
+    result = {
+        "messages": [
+            {
+                "type": "ai",
+                "tool_calls": [{"name": "tavily_web_search"}],
+            },
+            {
+                "type": "tool",
+                "name": "tavily_web_search",
+                "content": "Error: Tavily API key is missing.",
+            },
+        ]
+    }
+
+    called, returned = _observed_tool_activity(result)
+
+    assert called == {"tavily_web_search"}
+    assert returned == set()
+
+
 def test_research_answer_without_warnings_has_table_sources_and_current_date() -> None:
     answer = """
 Research date: 2026-12-02
@@ -208,3 +229,48 @@ https://retailer-b.example/iphone
     assert deals[0].availability_status.value == "unknown"
     assert deals[0].source_evidence[0].verification_status.value == "not_verified"
     assert any("remain unverified" in warning for warning in warnings)
+
+
+
+def test_research_service_suppresses_rows_when_tavily_search_fails() -> None:
+    research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
+    answer = f"""
+Research date: {research_date}
+
+| Retailer | Exact product/variant | Listed price | Shipping | Direct source link |
+|---|---|---|---|---|
+| Amazon India | Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD. | Not verified | Not verified | Not verified |
+| Flipkart | Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD. | Not verified | Not verified | Not verified |
+"""
+
+    class FakeAgent:
+        async def ainvoke(self, _payload):
+            return {
+                "messages": [
+                    {
+                        "type": "ai",
+                        "content": "",
+                        "tool_calls": [{"name": "tavily_web_search"}],
+                    },
+                    {
+                        "type": "tool",
+                        "name": "tavily_web_search",
+                        "content": "Error: Tavily search is unavailable.",
+                        "status": "error",
+                        "is_error": True,
+                    },
+                    {"type": "ai", "content": answer},
+                ]
+            }
+
+    app = SimpleNamespace(state=SimpleNamespace(shopping_agent=FakeAgent()))
+    request = ProductSearchRequest(
+        query="Find the best laptop under ₹60,000 in India with 16GB RAM and 512GB SSD."
+    )
+
+    returned_answer, warnings, deals = asyncio.run(run_shopping_research(request, app))
+
+    assert returned_answer == answer.strip()
+    assert deals == []
+    assert any("no non-empty successful Tavily" in warning for warning in warnings)
+    assert any("rows were suppressed" in warning for warning in warnings)
