@@ -145,7 +145,7 @@ def _tool_result_is_successful(content: str, status: Any, is_error: bool) -> boo
     if normalized in {"[]", "{}", "null", "none", "no results", "no results found", "0 results"}:
         return False
     if re.match(
-        r"^(?:error|exception|failed|failure|tool unavailable|missing (?:api )?key|no api key)\\b",
+        r"^(?:error|exception|failed|failure|tool unavailable|missing (?:api )?key|no api key)\b",
         normalized,
     ):
         return False
