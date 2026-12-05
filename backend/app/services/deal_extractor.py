@@ -53,6 +53,26 @@ def _is_missing(value: str) -> bool:
     return _clean_cell(value).strip().lower() in _MISSING_VALUES
 
 
+def _is_query_placeholder(value: str, request: ProductSearchRequest) -> bool:
+    """Return True for missing product names or a broad search prompt echoed as a product."""
+    cleaned = _clean_cell(value)
+    if _is_missing(cleaned):
+        return True
+
+    if cleaned.casefold() != request.query.strip().casefold():
+        return False
+
+    # Preserve exact-product queries such as "Apple iPhone 15 128GB", but reject
+    # broad shopping instructions echoed into the product/variant column.
+    return bool(
+        re.match(
+            r"^(?:find|search|compare|recommend|suggest|show|look for|best|top)\\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def _find_column(headers: list[str], predicate: Callable[[str], bool]) -> int | None:
     for index, header in enumerate(headers):
         if predicate(header.lower()):
@@ -202,8 +222,10 @@ def _extract_table_deals(
                 return _clean_cell(cells[column]) if column is not None else ""
 
             product_name = cell_at(product_column)
-            if _is_missing(product_name):
-                product_name = request.query
+            if _is_query_placeholder(product_name, request):
+                # A request is not a product identity. Skip placeholder rows instead
+                # of creating misleading retailer candidates from the user's query.
+                continue
 
             listed_price = _parse_money(cell_at(listed_price_column))
             shipping_cost = _parse_money(cell_at(shipping_column))
