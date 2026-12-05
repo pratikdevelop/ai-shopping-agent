@@ -9,6 +9,37 @@ The production architecture is intentionally split:
 
 Do not deploy the Angular application on Render. The Render Dockerfile and image contain only the Python backend.
 
+## Production deployment policy — main only
+
+The production services must track **only `main`**. Pull requests and feature branches are for validation/preview and must never be connected to the production service or production domains.
+
+### Render production backend
+
+The Blueprint pins the production API service to `branch: main` and uses `autoDeployTrigger: checksPass`. This means Render deploys commits from the linked `main` branch only after the GitHub checks have passed. A failed check or missing CI result must not trigger an automatic deployment.
+
+After syncing the Blueprint, verify the existing `ai-shopping-agent-api` service in **Render Dashboard → service → Settings → Build & Deploy**:
+- **Branch:** `main`
+- **Auto-Deploy:** **After CI Checks Pass**
+- Do not change the production service's linked branch to a feature branch.
+- Do not manually deploy a feature-branch commit to this production service.
+
+The existing GitHub Actions workflow already runs backend tests, the Angular build, and the Docker build for pull requests targeting `main` and pushes to `main`. Render uses those CI checks as its production deployment gate.
+
+### Vercel production frontend
+
+Vercel's production branch is controlled in the Vercel project settings, not by the repository's `vercel.json`. Set it explicitly:
+
+1. Open the Vercel project for `ai-shopping-agent`.
+2. Go to **Settings → Environments → Production → Branch Tracking**.
+3. Set the production branch to **`main`**, then save.
+4. Confirm the production domain `https://ai-shopping-agent-tan.vercel.app` is assigned to the **Production** environment, not to a preview branch.
+5. Keep feature-branch and pull-request deployments in **Preview**. They may receive preview URLs, but those URLs must not replace the production domain or production environment variables.
+6. Do not use `vercel --prod` for feature-branch builds.
+
+With this setting, commits pushed or merged to `main` create Vercel Production deployments; commits on every other branch create Preview deployments. This is Vercel's native Git deployment behavior.
+
+**Important:** The Render branch and CI gate are controlled by `render.yaml` in this repository. The Vercel production-branch selection is a dashboard-level setting and must be confirmed there; changing `vercel.json` alone cannot enforce it.
+
 ## 1. Deploy the backend on Render
 
 The repository root contains `render.yaml`. It defines a Free Docker Web Service named `ai-shopping-agent-api`, in Singapore, tracking `main`, with health check `/api/health`.
