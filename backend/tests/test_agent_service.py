@@ -437,3 +437,82 @@ def test_page_read_evidence_does_not_promote_reported_price_to_verified() -> Non
         evidence.verification_status != VerificationStatus.VERIFIED
         for evidence in deal.source_evidence
     )
+
+
+
+def test_research_service_attaches_page_read_evidence_to_matching_listing() -> None:
+    from backend.app.schemas.deals import SourceType, VerificationStatus
+
+    research_date = datetime.now(INDIA_TIMEZONE).date().isoformat()
+    product_url = "https://retailer.example/example-laptop"
+    answer = f"""
+Research date: {research_date}
+
+| Retailer | Exact product/variant | Listed price | Shipping | Direct source link |
+|---|---|---|---|---|
+| Retailer A | Example Laptop 16GB RAM 512GB SSD | ₹57,990 | Not verified | {product_url} |
+
+## Sources
+{product_url}
+"""
+
+    class FakeAgent:
+        async def ainvoke(self, _payload):
+            return {
+                "messages": [
+                    {
+                        "type": "ai",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "search-1",
+                                "name": "tavily_web_search",
+                                "args": {"query": "Example Laptop 16GB 512GB"},
+                            }
+                        ],
+                    },
+                    {
+                        "type": "tool",
+                        "name": "tavily_web_search",
+                        "tool_call_id": "search-1",
+                        "content": "Found the retailer product listing.",
+                    },
+                    {
+                        "type": "ai",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "read-1",
+                                "name": "read_url_content",
+                                "args": {"url": product_url},
+                            }
+                        ],
+                    },
+                    {
+                        "type": "tool",
+                        "name": "read_url_content",
+                        "tool_call_id": "read-1",
+                        "content": "Example Laptop 16GB RAM 512GB SSD. Price ₹57,990.",
+                    },
+                    {"type": "ai", "content": answer},
+                ]
+            }
+
+    app = SimpleNamespace(state=SimpleNamespace(shopping_agent=FakeAgent()))
+    request = ProductSearchRequest(query="Example Laptop 16GB RAM 512GB SSD")
+
+    returned_answer, warnings, deals = asyncio.run(run_shopping_research(request, app))
+
+    assert returned_answer == answer.strip()
+    assert len(deals) == 1
+    matching_evidence = [
+        evidence
+        for evidence in deals[0].source_evidence
+        if evidence.source_type == SourceType.RETAILER_PRODUCT_PAGE
+    ]
+    assert len(matching_evidence) == 1
+    assert matching_evidence[0].verification_status == VerificationStatus.PARTIALLY_VERIFIED
+    assert matching_evidence[0].field_supported == ["product_page_content"]
+    assert deals[0].standard_payable_price is None
+    assert deals[0].value_score is None
+    assert any("page content was attached" in warning for warning in warnings)
