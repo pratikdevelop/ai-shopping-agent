@@ -10,17 +10,67 @@
 
 ## 1. Product Vision
 
-Build a web application that helps people research products, compare trustworthy online and offline buying options, understand discounts and payment conditions, and make evidence-based purchase decisions.
+### Product definition
 
-The first target market is **India**. The system should support Indian retailers and local showrooms first, while keeping the data model flexible enough to support international retailers later.
+Build an **India-first AI Shopping & Retail Intelligence Platform** that helps consumers make confident buying decisions by researching the right product, verifying its real buying cost and evaluating trustworthy places to purchase it.
 
-The application will have three main parts:
+The platform is not another ecommerce marketplace. Its primary job is to perform the research a shopper currently has to do manually across multiple retailer websites: understand the need, find exact product variants, validate prices and offers, assess seller trust, compare options and explain the recommendation with direct evidence.
 
-1. **Angular 22 frontend** — the user interface for searches, comparison, product details, and saved research.
-2. **FastAPI backend** — the API, validation, search lifecycle, data persistence, and integration layer.
-3. **LangGraph shopping engine** — the research and reasoning workflow that searches sources, extracts evidence, validates offers, calculates prices, and prepares recommendations.
+### Primary product — B2C AI Shopping Research Assistant
 
-The existing Python shopping agent is the starting point for the research engine. We will keep it and build the API and UI around it rather than rewrite it from scratch.
+The first product and primary delivery priority is a free consumer-facing assistant. A shopper describes what they need in natural language, and the platform researches relevant online retailers and, when requested, local stores.
+
+The consumer experience should answer:
+
+- Which exact product and variant meets the user's requirements?
+- Which credible retailer lists that same variant?
+- What is the verified standard payable price, including known shipping and mandatory fees?
+- Which additional offers are conditional, and what eligibility do they require?
+- What can be verified about the seller, warranty, returns, delivery and availability?
+- Which option offers the best overall value, and what evidence supports that recommendation?
+
+The first market is **India**, initially focusing on consumer electronics such as laptops, smartphones, tablets, televisions and accessories. International coverage and additional categories should follow only after the India workflow is reliable.
+
+### Secondary product — B2B AI tools for retailers
+
+Once the consumer research engine and shared product-data foundation are dependable, extend the platform to retailers through:
+
+- Retailer business onboarding and profiles.
+- Product catalogue upload and management.
+- An AI shopping assistant grounded in the retailer's actual catalogue, prices and policies.
+- Product recommendations and customer question answering.
+- Customer enquiries and lead management.
+- Retailer analytics and affordable subscriptions.
+
+Retailer-facing responses must be grounded in the retailer's current catalogue and must not invent price, stock or policy details.
+
+### Customer problems
+
+The platform addresses fragmented product discovery, confusing variants, opaque advertised prices and conditional offers, difficult seller-trust assessment, time-consuming manual comparisons, weak online-to-local-store discovery, and the lack of affordable AI assistance for smaller retailers.
+
+### Business model
+
+- **B2C:** Free consumer experience initially. Affiliate monetisation may be introduced only where permitted by retailer programmes, with transparent disclosure and no manipulation of organic rankings.
+- **B2B:** Affordable fixed subscriptions, with optional onboarding or integration services.
+- Shoppers discover a retailer and contact or purchase from that retailer directly. The platform does not hold customer funds, provide escrow or process shopper-to-retailer payments.
+- Avoid a high-commission marketplace model. Sponsored placements, if ever introduced, must be clearly labelled and separate from organic recommendations.
+
+### Delivery order
+
+1. Make consumer research reliable: live discovery, exact variant matching, page inspection, field-level evidence, deterministic price calculations and source-backed recommendations.
+2. Improve the consumer comparison experience and make partial/error states clear.
+3. Add accounts, saved searches and price tracking after result reliability is established.
+4. Reuse the product/evidence foundation for retailer catalogues and retailer AI assistance.
+5. Add retailer lead management, analytics and subscriptions.
+
+### Application architecture
+
+1. **Angular 22 frontend** — searches, progress, comparison, product details and later saved research.
+2. **FastAPI backend** — API contracts, validation, orchestration, lifecycle and persistence.
+3. **LangGraph shopping engine** — research planning, live discovery, page inspection, product matching, offer validation and recommendation.
+4. **Shared product/evidence services** — normalised product identity, source claims, verification state and calculations reused by B2C and B2B features.
+
+The existing Python shopping agent is the starting point for the research engine. Keep it and build the API and UI around it rather than rewriting it without a concrete technical reason.
 
 ## 2. Product Principles
 
@@ -35,15 +85,33 @@ The existing Python shopping agent is the starting point for the research engine
 
 ## 3. Target Users and Main Use Cases
 
-### Primary use cases
+### Primary B2C use cases
 
-- Search for a product within a budget.
-- Compare the same product across Indian e-commerce retailers.
-- Compare online offers with physical stores in a specified city.
-- Understand the real payable price and the conditions behind each offer.
-- Find the cheapest verified deal without overlooking seller trust, warranty, or returns.
-- Save a search and revisit its results.
-- Track a product and receive a notification when its price drops.
+- Search for a product within a budget and required specifications using natural language.
+- Discover concrete product listings across relevant Indian retailers.
+- Compare the same exact model and variant across retailers.
+- Understand the verified standard payable price and the conditions behind additional offers.
+- Assess seller trust, warranty, returns, delivery and availability.
+- Compare online options with physical stores in a specified city, without implying local stock unless confirmed.
+- Receive evidence-backed recommendations with direct sources and transparent trade-offs.
+- Save a search and track a product after the core research experience is dependable.
+
+### Secondary B2B retailer use cases
+
+- Register a retailer business and create a storefront/profile.
+- Upload, maintain and update a product catalogue.
+- Let customers ask natural-language product questions against that retailer's actual catalogue.
+- Recommend products that fit a customer's needs and budget.
+- Capture and manage customer enquiries/leads.
+- Review product interest and enquiry analytics.
+- Subscribe to affordable fixed-price plans or optional integration services.
+
+### Explicit out-of-scope boundaries
+
+- The platform is not a general ecommerce marketplace.
+- The platform does not process shopper-to-retailer payments, hold customer funds or provide escrow.
+- Retailer leads are introductions; shoppers and retailers arrange purchase and payment directly.
+- Do not rank a sponsored listing as an organic recommendation or present unverified claims as confirmed facts.
 
 ### Initial supported product categories
 
