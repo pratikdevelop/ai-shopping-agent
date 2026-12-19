@@ -1,8 +1,9 @@
 # AI Shopping & Deal-Finder Agent — Living Development Roadmap
 
-**Roadmap version:** 1.0  
-**Last reviewed:** 4 December 2026  
-**Delivery status:** M0 live CLI/provider/tool verification remains outstanding. M1 typed deal schemas, conservative Markdown candidate extraction and the candidate-only UI are implemented. Separate Render backend and Vercel frontend deployment configuration is now committed to `main`. Backend-only Docker image, API CORS allowlist, Angular runtime API configuration and deployment documentation have been updated; GitHub Actions run `47328425627` passed backend tests, Angular production build and backend-only Docker build on `main` commit `2cd807c290590af2d82ad321a8c6f4f8670f3360`. The Render backend has not yet been created or deployed, and the Vercel API-origin variable and live search verification remain outstanding.  
+**Roadmap version:** 1.1  
+**Last reviewed:** 19 December 2026  
+**Product focus:** Evidence-backed B2C shopping research first; retailer AI SaaS second.  
+**Delivery status:** The user confirmed that the Render API and Vercel Angular frontend are deployed. KAN-2 deployment work is marked Done. KAN-3 live research validation remains In Progress after a real laptop-search test returned placeholder retailer rows with no direct product URLs or successful source-page verification. Corrective PR #5 (fail-closed research evidence) and production-deployment hardening PR #6 (main-only production releases) are open and have not been merged at the last repository status check. Do not treat either PR as released until merged, deployed and re-tested.  
 **Primary market:** India  
 **Frontend:** Angular 22  
 **Backend:** FastAPI  
@@ -20,19 +21,82 @@ At the start of each development task, inspect this roadmap and the relevant cod
 
 ## 2. Product direction
 
-Build an India-first shopping research application that helps people find the exact product variant, compare credible online retailers and local stores, understand offer eligibility, and make purchase decisions using current, traceable evidence.
+Build an **India-first AI Shopping & Retail Intelligence Platform** around one primary promise:
 
-The application has three cooperating parts:
+> Help consumers make confident buying decisions by researching the right product, verifying the real buying cost and evaluating trustworthy places to purchase it.
+
+This is not another marketplace and not simply a chatbot that produces comparison tables. The core product is an evidence-backed shopping research assistant that removes fragmented, repetitive manual research from the buying process.
+
+### Primary product: B2C AI Shopping Research Assistant
+
+Consumers should be able to describe a need in natural language, for example, "Find a reliable laptop under ₹60,000 with 16GB RAM and 512GB SSD." The platform should:
+
+1. Understand budget, country, intended use, required specifications and location constraints.
+2. Discover concrete product listings across relevant retailers.
+3. match exact models and variants instead of treating similar product titles as equivalent.
+4. Inspect accessible product pages and verify important fields against direct evidence.
+5. Compare listed price, shipping, mandatory fees, unconditional discounts and conditional offers separately.
+6. Assess seller credibility, manufacturer warranty, return policy, delivery and availability evidence.
+7. Calculate standard payable price and value metrics only when their required inputs are verified.
+8. Explain the best options and trade-offs, with source links and check timestamps.
+9. Discover local retailers when requested, while distinguishing a store listing from confirmed local stock or a store quotation.
+
+The first market is India, initially prioritising consumer electronics and credible Indian retailers. Keep the architecture flexible for other product categories and countries after the India workflow is reliable.
+
+### Secondary product: B2B AI tools for retailers
+
+After the consumer research engine is reliable, reuse the product knowledge and shopping intelligence to offer retailers:
+
+- Business and retailer onboarding.
+- Product catalogue management.
+- An AI assistant that answers questions using that retailer's actual catalogue and policies.
+- Product discovery and recommendations for retailer customers.
+- Enquiry and lead management.
+- Analytics and affordable subscription plans.
+
+The retailer assistant must not invent stock or prices; it must use the retailer's current catalogue and clearly surface missing information.
+
+### Customer problems to solve
+
+- Product discovery is fragmented across retailer websites and brand stores.
+- Similar product names hide important model and variant differences.
+- Advertised prices and conditional offers make the true buying cost unclear.
+- Seller reliability, warranty, returns and availability are difficult to compare.
+- Manual research takes time and often produces incomplete or incomparable results.
+- Online discovery is disconnected from local showroom enquiries.
+- Smaller retailers need accessible tools to explain products and manage customer enquiries.
+
+### Business model and product boundaries
+
+- **B2C:** Free consumer shopping research at launch. Affiliate revenue may be added where retailer programmes permit it, with clear disclosures and no impact on organic ranking.
+- **B2B:** Affordable, transparent fixed subscriptions and optional onboarding/integration services for retailers.
+- Shoppers contact retailers and complete purchases directly. The platform does not hold funds, use escrow, or process shopper-to-retailer payments.
+- Do not build a general marketplace or charge high transaction commissions as the core model.
+- Sponsored placements, if introduced, must be labelled clearly and separated from evidence-based organic recommendations.
+
+### Delivery sequence
+
+1. Prove the B2C research engine: successful live discovery, exact product matching, direct product-page inspection, field-level evidence, deterministic price calculations and trustworthy recommendations.
+2. Make the consumer experience useful and repeatable: result explanations, source visibility, comparison and graceful partial-result handling.
+3. Add consumer retention features such as accounts, saved searches and price tracking only after result quality is dependable.
+4. Build the retailer catalogue and AI assistant using the same evidence and product-identity foundations.
+5. Add retailer enquiries, analytics and subscriptions.
+
+Do not expand the B2B feature set or consumer account/price-tracking scope while core product discovery and evidence verification remain unreliable.
+
+### Architecture foundation
 
 1. **Angular 22 frontend** for search, progress, comparison, product details and later saved searches and price watches.
 2. **FastAPI backend** for request validation, API contracts, search lifecycle, persistence and orchestration.
 3. **LangGraph shopping engine** for query understanding, live source discovery, page inspection, extraction, exact-variant matching, offer validation and recommendations.
+4. **Shared product and evidence layer** that can later serve both consumer comparisons and retailer catalogue/assistant workflows.
 
 Keep the existing Python agent, Fleet export, skills and CLI. The production web application should use the independent FastAPI backend; the Fleet deployment/export remains useful for experimentation and workflow reference. Do not replace the agent or restructure the repository without a concrete technical reason.
 
 ### Product rules that must not regress
 
 - Evidence first: never invent prices, stock, sellers, ratings, reviews, delivery, offers, showroom details or URLs.
+- Never turn a retailer name, product category or the user's search prompt into a product identity. If search returns no concrete listings, return zero product rows and explain the failure.
 - Match exact model, generation, storage, RAM, colour, condition and other material attributes. Keep non-identical variants separate.
 - Show listed price, shipping, mandatory fees and verified unconditional discounts separately.
 - Keep bank/card, coupon, cashback, exchange, wallet and EMI benefits conditional unless eligibility and terms are verified.
