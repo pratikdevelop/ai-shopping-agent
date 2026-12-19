@@ -10,6 +10,8 @@ import pytest
 from backend.app.schemas.shopping import ProductSearchRequest
 from backend.app.services.agent_service import (
     ShoppingAgentError,
+    _attach_page_read_evidence,
+    _collect_page_read_results,
     _extract_final_answer,
     _observed_tool_activity,
     _validate_research_answer,
@@ -274,3 +276,164 @@ Research date: {research_date}
     assert deals == []
     assert any("no non-empty successful Tavily" in warning for warning in warnings)
     assert any("rows were suppressed" in warning for warning in warnings)
+
+
+
+def test_page_reader_result_is_bound_to_requested_url_by_tool_call_id() -> None:
+    result = {
+        "messages": [
+            {
+                "type": "ai",
+                "tool_calls": [
+                    {
+                        "id": "read-1",
+                        "name": "read_url_content",
+                        "args": {"url": "https://retailer.example/product-123"},
+                    }
+                ],
+            },
+            {
+                "type": "tool",
+                "name": "read_url_content",
+                "tool_call_id": "read-1",
+                "content": "Product title: Example Laptop. Price: INR 57,990.",
+            },
+        ]
+    }
+
+    page_reads = _collect_page_read_results(result)
+
+    assert page_reads == [
+        {
+            "url": "https://retailer.example/product-123",
+            "content": "Product title: Example Laptop. Price: INR 57,990.",
+        }
+    ]
+
+
+def test_page_reader_output_without_matching_call_id_is_not_attributed() -> None:
+    result = {
+        "messages": [
+            {
+                "type": "ai",
+                "tool_calls": [
+                    {
+                        "id": "read-1",
+                        "name": "read_url_content",
+                        "args": {"url": "https://retailer.example/product-123"},
+                    }
+                ],
+            },
+            {
+                "type": "tool",
+                "name": "read_url_content",
+                "tool_call_id": "different-call",
+                "content": "Product title: Example Laptop.",
+            },
+        ]
+    }
+
+    assert _collect_page_read_results(result) == []
+
+
+def test_page_reader_error_is_not_attached_as_source_evidence() -> None:
+    result = {
+        "messages": [
+            {
+                "type": "ai",
+                "tool_calls": [
+                    {
+                        "id": "read-1",
+                        "name": "read_url_content",
+                        "args": {"url": "https://retailer.example/product-123"},
+                    }
+                ],
+            },
+            {
+                "type": "tool",
+                "name": "read_url_content",
+                "tool_call_id": "read-1",
+                "content": "Error: page is blocked.",
+                "is_error": True,
+            },
+        ]
+    }
+
+    assert _collect_page_read_results(result) == []
+
+
+def test_page_read_evidence_attaches_only_to_exact_matching_product_url() -> None:
+    from backend.app.schemas.deals import (
+        ProductIdentity,
+        ShoppingDeal,
+        SourceType,
+        VerificationStatus,
+    )
+
+    checked_at = datetime(2026, 12, 19, 10, 0, tzinfo=INDIA_TIMEZONE)
+    deals = [
+        ShoppingDeal(
+            product_identity=ProductIdentity(canonical_name="Example Laptop 16GB 512GB"),
+            retailer_name="Retailer A",
+            product_url="https://retailer.example/product-123",
+            checked_at=checked_at,
+        ),
+        ShoppingDeal(
+            product_identity=ProductIdentity(canonical_name="Different Laptop"),
+            retailer_name="Retailer A",
+            product_url="https://retailer.example/product-456",
+            checked_at=checked_at,
+        ),
+    ]
+    page_reads = [
+        {
+            "url": "https://retailer.example/product-123",
+            "content": "Example Laptop 16GB RAM 512GB SSD. Price INR 57,990.",
+        }
+    ]
+
+    attached = _attach_page_read_evidence(deals, page_reads, checked_at)
+
+    assert attached == 1
+    evidence = deals[0].source_evidence[0]
+    assert evidence.source_type == SourceType.RETAILER_PRODUCT_PAGE
+    assert evidence.verification_status == VerificationStatus.PARTIALLY_VERIFIED
+    assert evidence.field_supported == ["product_page_content"]
+    assert "field-by-field extraction" in evidence.evidence_summary
+    assert deals[1].source_evidence == []
+
+
+def test_page_read_evidence_does_not_promote_reported_price_to_verified() -> None:
+    from backend.app.schemas.deals import (
+        ProductIdentity,
+        ShoppingDeal,
+        VerificationStatus,
+    )
+
+    checked_at = datetime(2026, 12, 19, 10, 0, tzinfo=INDIA_TIMEZONE)
+    deal = ShoppingDeal(
+        product_identity=ProductIdentity(canonical_name="Example Laptop 16GB 512GB"),
+        retailer_name="Retailer A",
+        product_url="https://retailer.example/product-123",
+        listed_price="57990",
+        shipping_cost="0",
+        mandatory_fees="0",
+        checked_at=checked_at,
+    )
+
+    _attach_page_read_evidence(
+        [deal],
+        [{
+            "url": "https://retailer.example/product-123",
+            "content": "Example Laptop 16GB RAM 512GB SSD. Price INR 57,990.",
+        }],
+        checked_at,
+    )
+
+    assert deal.listed_price == 57990
+    assert deal.standard_payable_price is None
+    assert deal.value_score is None
+    assert all(
+        evidence.verification_status != VerificationStatus.VERIFIED
+        for evidence in deal.source_evidence
+    )
