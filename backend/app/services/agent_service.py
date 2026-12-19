@@ -7,11 +7,17 @@ import logging
 import re
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
-from backend.app.schemas.deals import ShoppingDeal
+from backend.app.schemas.deals import (
+    ShoppingDeal,
+    SourceEvidence,
+    SourceType,
+    VerificationStatus,
+)
 from backend.app.schemas.shopping import ProductSearchRequest
 from backend.app.services.deal_extractor import extract_structured_deals
 
@@ -197,6 +203,160 @@ def _observed_tool_activity(result: Any) -> tuple[set[str], set[str]]:
     return called, returned
 
 
+def _message_value(message: Any, key: str, default: Any = None) -> Any:
+    if isinstance(message, dict):
+        return message.get(key, default)
+    return getattr(message, key, default)
+
+
+def _tool_call_arguments(call: Any) -> dict[str, Any]:
+    arguments = _message_value(call, "args")
+    if not isinstance(arguments, dict):
+        arguments = _message_value(call, "arguments")
+    if not isinstance(arguments, dict):
+        function = _message_value(call, "function")
+        arguments = _message_value(function, "arguments") if function is not None else None
+    if isinstance(arguments, str):
+        try:
+            import json
+
+            arguments = json.loads(arguments)
+        except (TypeError, ValueError):
+            return {}
+    return arguments if isinstance(arguments, dict) else {}
+
+
+def _requested_page_url(arguments: dict[str, Any]) -> str | None:
+    """Read the exact URL supplied to the page-reader tool; do not infer it from prose."""
+    for key in ("url", "page_url", "target_url", "source_url", "uri"):
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip():
+            parts = urlsplit(value.strip())
+            if parts.scheme.lower() in {"http", "https"} and parts.netloc:
+                return value.strip()
+
+    for value in arguments.values():
+        if isinstance(value, dict):
+            nested = _requested_page_url(value)
+            if nested:
+                return nested
+    return None
+
+
+def _normalize_source_url(value: Any) -> str | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme.lower() not in {"http", "https"} or not parts.netloc:
+        return None
+    hostname = parts.netloc.lower()
+    path = parts.path.rstrip("/") or "/"
+    # Preserve query parameters because they can identify a particular variant.
+    return urlunsplit((parts.scheme.lower(), hostname, path, parts.query, ""))
+
+
+def _collect_page_read_results(result: Any) -> list[dict[str, str]]:
+    """Bind successful read_url_content outputs to the URL passed in that tool call."""
+    if not isinstance(result, dict) or not isinstance(result.get("messages"), list):
+        return []
+
+    requested_urls: dict[str, str] = {}
+    for message in result["messages"]:
+        calls = _message_value(message, "tool_calls", []) or []
+        for call in calls:
+            name = _message_value(call, "name")
+            if not name:
+                function = _message_value(call, "function")
+                name = _message_value(function, "name") if function is not None else None
+            if not isinstance(name, str) or not (
+                "read_url" in name.lower() or "url_content" in name.lower()
+            ):
+                continue
+
+            call_id = _message_value(call, "id") or _message_value(call, "tool_call_id")
+            page_url = _requested_page_url(_tool_call_arguments(call))
+            if isinstance(call_id, str) and call_id and page_url:
+                requested_urls[call_id] = page_url
+
+    page_reads: list[dict[str, str]] = []
+    for message in result["messages"]:
+        if _message_role(message) not in {"tool", "tool_result"}:
+            continue
+
+        name = _message_value(message, "name")
+        if not isinstance(name, str) or not (
+            "read_url" in name.lower() or "url_content" in name.lower()
+        ):
+            continue
+
+        call_id = _message_value(message, "tool_call_id")
+        page_url = requested_urls.get(call_id) if isinstance(call_id, str) else None
+        if not page_url:
+            # Without the tool-call ID there is no reliable way to prove which URL
+            # this output belongs to. Never attach page content by sequence alone.
+            continue
+
+        content = _content_to_text(_message_content(message))
+        status = _message_value(message, "status")
+        is_error = bool(
+            _message_value(message, "is_error")
+            or _message_value(message, "isError")
+        )
+        if not _tool_result_is_successful(content, status, is_error):
+            continue
+
+        page_reads.append({"url": page_url, "content": content})
+
+    return page_reads
+
+
+def _attach_page_read_evidence(
+    deals: list[ShoppingDeal],
+    page_reads: list[dict[str, str]],
+    checked_at: datetime,
+) -> int:
+    """Attach auditable page-read provenance without claiming field-level verification."""
+    by_url: dict[str, str] = {}
+    for page_read in page_reads:
+        normalized = _normalize_source_url(page_read.get("url"))
+        content = page_read.get("content", "").strip()
+        if normalized and content:
+            by_url[normalized] = content
+
+    attached = 0
+    for deal in deals:
+        normalized_product_url = _normalize_source_url(deal.product_url)
+        if not normalized_product_url or normalized_product_url not in by_url:
+            continue
+
+        page_content = by_url[normalized_product_url]
+        evidence = SourceEvidence(
+            source_name=deal.retailer_name,
+            source_type=SourceType.RETAILER_PRODUCT_PAGE,
+            url=normalized_product_url,
+            checked_at=checked_at,
+            field_supported=["product_page_content"],
+            evidence_summary=(
+                "The public product page was successfully read and linked to this exact "
+                "product URL. Its content is captured for later field-by-field extraction; "
+                "no product, price, seller, rating, offer or availability field is verified yet. "
+                "Excerpt: " + page_content[:1200]
+            ),
+            verification_status=VerificationStatus.PARTIALLY_VERIFIED,
+        )
+        if not any(
+            item.url == evidence.url
+            and item.field_supported == evidence.field_supported
+            and item.evidence_summary == evidence.evidence_summary
+            for item in deal.source_evidence
+        ):
+            deal.source_evidence.append(evidence)
+            attached += 1
+
+    return attached
+
+
 def _validate_research_answer(answer: str, research_date: str) -> list[str]:
     """Flag obvious gaps that make a purported completed comparison unreliable."""
     warnings: list[str] = []
@@ -343,6 +503,24 @@ async def run_shopping_research(
             )
 
     if deals:
+        page_reads = _collect_page_read_results(result)
+        attached_page_reads = _attach_page_read_evidence(
+            deals,
+            page_reads,
+            datetime.now(INDIA_TIMEZONE),
+        )
+        if attached_page_reads:
+            warnings.append(
+                f"Successfully read page content was attached to {attached_page_reads} matching "
+                "product listing(s). The content is retained as partial evidence only; individual "
+                "fields are not verified until mapped to the page content."
+            )
+        elif url_reader_returned:
+            warnings.append(
+                "The page reader returned content, but it could not be safely linked to a product "
+                "listing by its original tool-call ID and exact URL. No page evidence was attached."
+            )
+
         warnings.append(
             f"{len(deals)} structured retailer row(s) were extracted from the agent report. "
             "Their values remain unverified until each field is matched to direct source-page evidence; "
