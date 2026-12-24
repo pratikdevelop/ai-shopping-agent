@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ShoppingApi, SearchStatusResponse } from '../core/services/shopping-api';
+import { ShoppingApi, SearchStatusResponse, ShoppingDeal, VerificationStatus } from '../core/services/shopping-api';
 
 @Component({
   selector: 'app-root',
@@ -84,6 +84,61 @@ export class App {
         this.errorMessage.set(this.getErrorMessage(error));
       },
     });
+  }
+
+  protected fieldVerification(deal: ShoppingDeal, fieldName: string): VerificationStatus {
+    const evidence = deal.source_evidence.filter((source) =>
+      source.field_supported.includes(fieldName),
+    );
+
+    if (evidence.some((source) => source.verification_status === 'verified')) {
+      return 'verified';
+    }
+    if (evidence.some((source) => source.verification_status === 'partially_verified')) {
+      return 'partially_verified';
+    }
+    if (evidence.some((source) => source.verification_status === 'unavailable')) {
+      return 'unavailable';
+    }
+    return 'not_verified';
+  }
+
+  protected verificationLabel(status: VerificationStatus): string {
+    switch (status) {
+      case 'verified':
+        return 'Verified from page';
+      case 'partially_verified':
+        return 'Page read · field not confirmed';
+      case 'unavailable':
+        return 'Unavailable';
+      default:
+        return 'Not verified';
+    }
+  }
+
+  protected fieldEvidenceSummary(deal: ShoppingDeal, fieldName: string): string {
+    const evidence = deal.source_evidence.filter((source) =>
+      source.field_supported.includes(fieldName),
+    );
+    if (!evidence.length) {
+      return 'No field-specific source evidence has been recorded.';
+    }
+
+    return evidence
+      .map(
+        (source) =>
+          `${source.source_name} · ${source.checked_at} · ${source.url}\n${source.evidence_summary}`,
+      )
+      .join('\n\n');
+  }
+
+  protected hasPageReadEvidence(deal: ShoppingDeal): boolean {
+    return deal.source_evidence.some(
+      (source) =>
+        source.source_type === 'retailer_product_page' &&
+        source.field_supported.includes('product_page_content') &&
+        source.verification_status === 'partially_verified',
+    );
   }
 
   protected setActiveSection(section: string): void {

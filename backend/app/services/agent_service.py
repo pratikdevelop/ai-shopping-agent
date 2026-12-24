@@ -7,13 +7,20 @@ import logging
 import re
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
-from backend.app.schemas.deals import ShoppingDeal
+from backend.app.schemas.deals import (
+    ShoppingDeal,
+    SourceEvidence,
+    SourceType,
+    VerificationStatus,
+)
 from backend.app.schemas.shopping import ProductSearchRequest
 from backend.app.services.deal_extractor import extract_structured_deals
+from backend.app.services.page_field_extractor import apply_verified_page_fields
 
 logger = logging.getLogger(__name__)
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -43,14 +50,14 @@ def build_research_prompt(request: ProductSearchRequest) -> str:
         "",
         "REQUIRED REPORT FORMAT",
         "1. Product overview: exact product, variant, condition, location, budget, and the exact research date above.",
-        "2. Retailer comparison: provide a Markdown table with one row for every preferred retailer. Use these exact column headers so the API can safely parse candidate rows: Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link. Use 'Not verified' for missing evidence. Do not infer a zero shipping cost or zero fee; write 'Not verified' unless the page explicitly confirms free shipping or no fee.",
+        "2. Retailer comparison: provide a Markdown product table only for concrete matching product listings actually discovered. Include a retailer only when at least one real product listing was found. Never create placeholder rows just to represent preferred retailers, and never copy the user query, category, retailer name, or a generic search description into the exact product/variant field. If no usable listing is found, say so plainly and do not create product rows. Use these exact column headers so the API can safely parse candidate rows: Retailer | Exact product/variant | Listed price | Shipping | Mandatory fees | Unconditional discount | Conditional offers | Seller | Rating/reviews | Delivery/availability | Direct source link. Use 'Not verified' for missing evidence in an otherwise real listing. Do not infer a zero shipping cost or zero fee; write 'Not verified' unless the page explicitly confirms free shipping or no fee.",
         "3. Offer breakdown: separate instant bank discounts, coupons, cashback, exchange bonuses, and EMI offers. State eligibility, validity, and source. Do not subtract conditional benefits from the standard payable price.",
         "4. Local stores: only when requested, list stores in the requested city with official store-locator/product evidence. Clearly distinguish an actual retailer branch from an independent multi-brand shop. Do not claim stock without store-specific confirmation.",
         "5. Recommendations: identify the lowest verified standard payable price and the most trustworthy option only when evidence supports those conclusions. Otherwise say that no winner can yet be verified.",
         "6. Sources: provide direct clickable URLs. Do not cite fabricated or generic search URLs.",
         "",
         "COMPLETION RULES",
-        "- Include the comparison table even if every retailer row contains 'Not verified'.",
+        "- Include product comparison rows only for actual product listings discovered by a successful search. If no listings were found or search failed, state the limitation and return zero structured product rows; do not manufacture one row per preferred retailer.",
         "- Include at least one direct source URL for every verified retailer price or offer.",
         "- If live search fails or its results do not support a comparison, state that clearly and return a partial report. Never manufacture a completed comparison.",
         "- Do not use a historical research timestamp. The required timestamp is exactly the current date supplied above.",
@@ -131,6 +138,28 @@ def _extract_final_answer(result: Any) -> str:
     raise ShoppingAgentError("The LangGraph agent did not return a final text answer.")
 
 
+def _tool_result_is_successful(content: str, status: Any, is_error: bool) -> bool:
+    """Reject empty, explicitly failed, and empty-result tool responses."""
+    if not content.strip() or is_error:
+        return False
+
+    status_value = getattr(status, "value", status)
+    status_text = str(status_value or "").strip().lower()
+    if status_text in {"error", "failed", "failure", "cancelled", "canceled"}:
+        return False
+
+    normalized = content.strip().lower()
+    if normalized in {"[]", "{}", "null", "none", "no results", "no results found", "0 results"}:
+        return False
+    if re.match(
+        r"^(?:error|exception|failed|failure|tool unavailable|missing (?:api )?key|no api key)\b",
+        normalized,
+    ):
+        return False
+
+    return True
+
+
 def _observed_tool_activity(result: Any) -> tuple[set[str], set[str]]:
     """Return tool names called and tool names with non-empty result messages."""
     called: set[str] = set()
@@ -169,10 +198,164 @@ def _observed_tool_activity(result: Any) -> tuple[set[str], set[str]]:
         ):
             called.add(message_name.lower())
             content = _content_to_text(_message_content(message))
-            if content and status != "error" and not is_error:
+            if _tool_result_is_successful(content, status, is_error):
                 returned.add(message_name.lower())
 
     return called, returned
+
+
+def _message_value(message: Any, key: str, default: Any = None) -> Any:
+    if isinstance(message, dict):
+        return message.get(key, default)
+    return getattr(message, key, default)
+
+
+def _tool_call_arguments(call: Any) -> dict[str, Any]:
+    arguments = _message_value(call, "args")
+    if not isinstance(arguments, dict):
+        arguments = _message_value(call, "arguments")
+    if not isinstance(arguments, dict):
+        function = _message_value(call, "function")
+        arguments = _message_value(function, "arguments") if function is not None else None
+    if isinstance(arguments, str):
+        try:
+            import json
+
+            arguments = json.loads(arguments)
+        except (TypeError, ValueError):
+            return {}
+    return arguments if isinstance(arguments, dict) else {}
+
+
+def _requested_page_url(arguments: dict[str, Any]) -> str | None:
+    """Read the exact URL supplied to the page-reader tool; do not infer it from prose."""
+    for key in ("url", "page_url", "target_url", "source_url", "uri"):
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip():
+            parts = urlsplit(value.strip())
+            if parts.scheme.lower() in {"http", "https"} and parts.netloc:
+                return value.strip()
+
+    for value in arguments.values():
+        if isinstance(value, dict):
+            nested = _requested_page_url(value)
+            if nested:
+                return nested
+    return None
+
+
+def _normalize_source_url(value: Any) -> str | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme.lower() not in {"http", "https"} or not parts.netloc:
+        return None
+    hostname = parts.netloc.lower()
+    path = parts.path.rstrip("/") or "/"
+    # Preserve query parameters because they can identify a particular variant.
+    return urlunsplit((parts.scheme.lower(), hostname, path, parts.query, ""))
+
+
+def _collect_page_read_results(result: Any) -> list[dict[str, str]]:
+    """Bind successful read_url_content outputs to the URL passed in that tool call."""
+    if not isinstance(result, dict) or not isinstance(result.get("messages"), list):
+        return []
+
+    requested_urls: dict[str, str] = {}
+    for message in result["messages"]:
+        calls = _message_value(message, "tool_calls", []) or []
+        for call in calls:
+            name = _message_value(call, "name")
+            if not name:
+                function = _message_value(call, "function")
+                name = _message_value(function, "name") if function is not None else None
+            if not isinstance(name, str) or not (
+                "read_url" in name.lower() or "url_content" in name.lower()
+            ):
+                continue
+
+            call_id = _message_value(call, "id") or _message_value(call, "tool_call_id")
+            page_url = _requested_page_url(_tool_call_arguments(call))
+            if isinstance(call_id, str) and call_id and page_url:
+                requested_urls[call_id] = page_url
+
+    page_reads: list[dict[str, str]] = []
+    for message in result["messages"]:
+        if _message_role(message) not in {"tool", "tool_result"}:
+            continue
+
+        name = _message_value(message, "name")
+        if not isinstance(name, str) or not (
+            "read_url" in name.lower() or "url_content" in name.lower()
+        ):
+            continue
+
+        call_id = _message_value(message, "tool_call_id")
+        page_url = requested_urls.get(call_id) if isinstance(call_id, str) else None
+        if not page_url:
+            # Without the tool-call ID there is no reliable way to prove which URL
+            # this output belongs to. Never attach page content by sequence alone.
+            continue
+
+        content = _content_to_text(_message_content(message))
+        status = _message_value(message, "status")
+        is_error = bool(
+            _message_value(message, "is_error")
+            or _message_value(message, "isError")
+        )
+        if not _tool_result_is_successful(content, status, is_error):
+            continue
+
+        page_reads.append({"url": page_url, "content": content})
+
+    return page_reads
+
+
+def _attach_page_read_evidence(
+    deals: list[ShoppingDeal],
+    page_reads: list[dict[str, str]],
+    checked_at: datetime,
+) -> int:
+    """Attach auditable page-read provenance without claiming field-level verification."""
+    by_url: dict[str, str] = {}
+    for page_read in page_reads:
+        normalized = _normalize_source_url(page_read.get("url"))
+        content = page_read.get("content", "").strip()
+        if normalized and content:
+            by_url[normalized] = content
+
+    attached = 0
+    for deal in deals:
+        normalized_product_url = _normalize_source_url(deal.product_url)
+        if not normalized_product_url or normalized_product_url not in by_url:
+            continue
+
+        page_content = by_url[normalized_product_url]
+        evidence = SourceEvidence(
+            source_name=deal.retailer_name,
+            source_type=SourceType.RETAILER_PRODUCT_PAGE,
+            url=normalized_product_url,
+            checked_at=checked_at,
+            field_supported=["product_page_content"],
+            evidence_summary=(
+                "The public product page was successfully read and linked to this exact "
+                "product URL. Its content is captured for later field-by-field extraction; "
+                "no product, price, seller, rating, offer or availability field is verified yet. "
+                "Excerpt: " + page_content[:1200]
+            ),
+            verification_status=VerificationStatus.PARTIALLY_VERIFIED,
+        )
+        if not any(
+            item.url == evidence.url
+            and item.field_supported == evidence.field_supported
+            and item.evidence_summary == evidence.evidence_summary
+            for item in deal.source_evidence
+        ):
+            deal.source_evidence.append(evidence)
+            attached += 1
+
+    return attached
 
 
 def _validate_research_answer(answer: str, research_date: str) -> list[str]:
@@ -300,21 +483,65 @@ async def run_shopping_research(
             "A URL-reading tool call was observed, but no non-empty successful URL-reading result was found."
         )
 
-    try:
-        deals = extract_structured_deals(answer, request)
-    except Exception:
-        logger.exception("Could not safely extract structured deal rows from the agent report")
+    if not tavily_returned:
+        # Fail closed: an LLM-generated comparison table is not product evidence.
+        # Do not turn retailer placeholders into structured listings when live search failed.
         deals = []
         warnings.append(
-            "The report could not be converted into structured retailer rows. "
-            "Review the readable answer; no structured deals are available."
+            "Structured retailer rows were suppressed because no successful, non-empty "
+            "Tavily search result was observed. The readable answer is partial and is not "
+            "a verified product comparison."
         )
+    else:
+        try:
+            deals = extract_structured_deals(answer, request)
+        except Exception:
+            logger.exception("Could not safely extract structured deal rows from the agent report")
+            deals = []
+            warnings.append(
+                "The report could not be converted into structured retailer rows. "
+                "Review the readable answer; no structured deals are available."
+            )
 
     if deals:
+        page_reads = _collect_page_read_results(result)
+        checked_at = datetime.now(INDIA_TIMEZONE)
+        attached_page_reads = _attach_page_read_evidence(
+            deals,
+            page_reads,
+            checked_at,
+        )
+        if attached_page_reads:
+            warnings.append(
+                f"Successfully read page content was attached to {attached_page_reads} matching "
+                "product listing(s). The raw page evidence is retained separately from field-level "
+                "verification."
+            )
+        elif url_reader_returned:
+            warnings.append(
+                "The page reader returned content, but it could not be safely linked to a product "
+                "listing by its original tool-call ID and exact URL. No page evidence was attached."
+            )
+
+        deals, page_field_warnings, verified_page_fields = apply_verified_page_fields(
+            deals,
+            page_reads,
+            request,
+            checked_at,
+        )
+        warnings.extend(page_field_warnings)
+        if verified_page_fields:
+            warnings.append(
+                f"Verified {verified_page_fields} explicitly labelled product-page field(s) "
+                "using deterministic extraction. Missing fields remain unavailable; conditional "
+                "offers and final payable price are not inferred."
+            )
+
         warnings.append(
             f"{len(deals)} structured retailer row(s) were extracted from the agent report. "
-            "Their values remain unverified until each field is matched to direct source-page evidence; "
-            "standard payable prices and Value Scores are withheld."
+            "Only fields listed in VERIFIED page evidence have been independently confirmed; "
+            "other reported values remain unverified. Standard payable prices and Value Scores "
+            "remain unavailable until every required input has verified evidence."
         )
     else:
         warnings.append(

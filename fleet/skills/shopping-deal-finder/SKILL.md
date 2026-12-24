@@ -27,6 +27,7 @@ Use this skill for live shopping research and deal recommendations. The goal is 
    - Configure search depth to the task: start with 3–5 retailers and shortlist up to 5 matching listings; expand only if evidence is weak or the user asks for exhaustive research.
 
 3. **Product Matching**
+   - Create product rows only for concrete listings returned by research tools. Never copy the user query, product category, retailer name, or a generic shopping prompt into the product-name or variant field. If no actual listings are found, return no product rows and explain that the search did not produce usable candidates.
    - Match by exact model number and variant-defining specs. Do not merge different RAM, storage, size, colour-specific bundles, regional warranty versions, refurbished/open-box status, or generation changes.
    - Deduplicate by normalized URL, retailer listing ID, canonical model number, seller, and variant specs. If two listings appear similar but variants cannot be verified, keep them separate and mark the ambiguity.
 
