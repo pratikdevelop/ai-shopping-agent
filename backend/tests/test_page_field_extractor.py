@@ -55,6 +55,12 @@ Availability: In stock
     assert excerpts["ram"] == "RAM: 16 GB DDR5"
 
 
+def test_parses_rupee_amount_with_optional_space_after_symbol() -> None:
+    values, _ = extract_product_page_fields("Price: ₹ 57,990")
+
+    assert values["listed_price"] == Decimal("57990")
+
+
 def test_rejects_conditional_free_shipping_and_ambiguous_prices() -> None:
     content = """
 Shipping: Free delivery for Prime members
