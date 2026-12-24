@@ -20,6 +20,7 @@ from backend.app.schemas.deals import (
 )
 from backend.app.schemas.shopping import ProductSearchRequest
 from backend.app.services.deal_extractor import extract_structured_deals
+from backend.app.services.page_field_extractor import apply_verified_page_fields
 
 logger = logging.getLogger(__name__)
 INDIA_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -504,16 +505,17 @@ async def run_shopping_research(
 
     if deals:
         page_reads = _collect_page_read_results(result)
+        checked_at = datetime.now(INDIA_TIMEZONE)
         attached_page_reads = _attach_page_read_evidence(
             deals,
             page_reads,
-            datetime.now(INDIA_TIMEZONE),
+            checked_at,
         )
         if attached_page_reads:
             warnings.append(
                 f"Successfully read page content was attached to {attached_page_reads} matching "
-                "product listing(s). The content is retained as partial evidence only; individual "
-                "fields are not verified until mapped to the page content."
+                "product listing(s). The raw page evidence is retained separately from field-level "
+                "verification."
             )
         elif url_reader_returned:
             warnings.append(
@@ -521,10 +523,25 @@ async def run_shopping_research(
                 "listing by its original tool-call ID and exact URL. No page evidence was attached."
             )
 
+        deals, page_field_warnings, verified_page_fields = apply_verified_page_fields(
+            deals,
+            page_reads,
+            request,
+            checked_at,
+        )
+        warnings.extend(page_field_warnings)
+        if verified_page_fields:
+            warnings.append(
+                f"Verified {verified_page_fields} explicitly labelled product-page field(s) "
+                "using deterministic extraction. Missing fields remain unavailable; conditional "
+                "offers and final payable price are not inferred."
+            )
+
         warnings.append(
             f"{len(deals)} structured retailer row(s) were extracted from the agent report. "
-            "Their values remain unverified until each field is matched to direct source-page evidence; "
-            "standard payable prices and Value Scores are withheld."
+            "Only fields listed in VERIFIED page evidence have been independently confirmed; "
+            "other reported values remain unverified. Standard payable prices and Value Scores "
+            "remain unavailable until every required input has verified evidence."
         )
     else:
         warnings.append(
