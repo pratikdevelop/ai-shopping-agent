@@ -492,7 +492,13 @@ Research date: {research_date}
                         "type": "tool",
                         "name": "read_url_content",
                         "tool_call_id": "read-1",
-                        "content": "Example Laptop 16GB RAM 512GB SSD. Price ₹57,990.",
+                        "content": (
+                            "Product title: Example Laptop 16GB RAM 512GB SSD\\n"
+                            "RAM: 16GB\\n"
+                            "Storage: 512GB SSD\\n"
+                            "Price: ₹57,990\\n"
+                            "Shipping: Free"
+                        ),
                     },
                     {"type": "ai", "content": answer},
                 ]
@@ -510,9 +516,24 @@ Research date: {research_date}
         for evidence in deals[0].source_evidence
         if evidence.source_type == SourceType.RETAILER_PRODUCT_PAGE
     ]
-    assert len(matching_evidence) == 1
-    assert matching_evidence[0].verification_status == VerificationStatus.PARTIALLY_VERIFIED
-    assert matching_evidence[0].field_supported == ["product_page_content"]
+    partial_evidence = [
+        evidence for evidence in matching_evidence
+        if evidence.verification_status == VerificationStatus.PARTIALLY_VERIFIED
+    ]
+    verified_evidence = [
+        evidence for evidence in matching_evidence
+        if evidence.verification_status == VerificationStatus.VERIFIED
+    ]
+    assert len(partial_evidence) == 1
+    assert partial_evidence[0].field_supported == ["product_page_content"]
+    assert len(verified_evidence) == 1
+    assert {"product_name", "ram", "storage", "listed_price", "shipping_cost"} <= set(
+        verified_evidence[0].field_supported
+    )
+    assert deals[0].product_identity.canonical_name == "Example Laptop 16GB RAM 512GB SSD"
+    assert deals[0].listed_price == 57990
+    assert deals[0].shipping_cost == 0
     assert deals[0].standard_payable_price is None
     assert deals[0].value_score is None
     assert any("page content was attached" in warning for warning in warnings)
+    assert any("Verified 5 explicitly labelled" in warning for warning in warnings)
