@@ -138,7 +138,7 @@ def _capacity_gb(value: str | None) -> Decimal | None:
 def _parse_money(value: str) -> Decimal | None:
     cleaned = value.strip()
     match = re.fullmatch(
-        r"(?:₹|INR\s*|Rs\.?\s*)([0-9][0-9,]*(?:\.\d{1,2})?)",
+        r"(?:₹\s*|INR\s*|Rs\.?\s*)([0-9][0-9,]*(?:\.\d{1,2})?)",
         cleaned,
         flags=re.IGNORECASE,
     )
