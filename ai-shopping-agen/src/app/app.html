@@ -239,7 +239,7 @@
                           <strong>{{ deal.retailer_name }}</strong>
                           @if (deal.seller_name) {
                             <small>Seller: {{ deal.seller_name }}</small>
-                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'seller_name') === 'verified'">
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'seller_name') === 'verified'" [title]="fieldEvidenceSummary(deal, 'seller_name')">
                               {{ verificationLabel(fieldVerification(deal, 'seller_name')) }}
                             </span>
                           } @else {
@@ -248,30 +248,30 @@
                         </td>
                         <td>
                           <strong>{{ deal.product_identity.canonical_name }}</strong>
-                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'product_name') === 'verified'">
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'product_name') === 'verified'" [title]="fieldEvidenceSummary(deal, 'product_name')">
                             Product: {{ verificationLabel(fieldVerification(deal, 'product_name')) }}
                           </span>
                           @if (deal.product_identity.model_number) {
                             <small>Model: {{ deal.product_identity.model_number }}</small>
-                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'model_number') === 'verified'">
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'model_number') === 'verified'" [title]="fieldEvidenceSummary(deal, 'model_number')">
                               {{ verificationLabel(fieldVerification(deal, 'model_number')) }}
                             </span>
                           }
                           @if (deal.product_identity.variant_attributes['ram']) {
                             <small>RAM: {{ deal.product_identity.variant_attributes['ram'] }}</small>
-                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'ram') === 'verified'">
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'ram') === 'verified'" [title]="fieldEvidenceSummary(deal, 'ram')">
                               {{ verificationLabel(fieldVerification(deal, 'ram')) }}
                             </span>
                           }
                           @if (deal.product_identity.variant_attributes['storage']) {
                             <small>Storage: {{ deal.product_identity.variant_attributes['storage'] }}</small>
-                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'storage') === 'verified'">
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'storage') === 'verified'" [title]="fieldEvidenceSummary(deal, 'storage')">
                               {{ verificationLabel(fieldVerification(deal, 'storage')) }}
                             </span>
                           }
                           @if (deal.product_identity.variant_attributes['processor']) {
                             <small>Processor: {{ deal.product_identity.variant_attributes['processor'] }}</small>
-                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'processor') === 'verified'">
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'processor') === 'verified'" [title]="fieldEvidenceSummary(deal, 'processor')">
                               {{ verificationLabel(fieldVerification(deal, 'processor')) }}
                             </span>
                           }
@@ -291,7 +291,7 @@
                           } @else {
                             <strong>Not available</strong>
                           }
-                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'listed_price') === 'verified'">
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'listed_price') === 'verified'" [title]="fieldEvidenceSummary(deal, 'listed_price')">
                             {{ verificationLabel(fieldVerification(deal, 'listed_price')) }}
                           </span>
                         </td>
@@ -304,7 +304,7 @@
                               Not available
                             }
                           </span>
-                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'shipping_cost') === 'verified'">
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'shipping_cost') === 'verified'" [title]="fieldEvidenceSummary(deal, 'shipping_cost')">
                             {{ verificationLabel(fieldVerification(deal, 'shipping_cost')) }}
                           </span>
                           <small>
@@ -315,7 +315,7 @@
                               Not available
                             }
                           </small>
-                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'mandatory_fees') === 'verified'">
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'mandatory_fees') === 'verified'" [title]="fieldEvidenceSummary(deal, 'mandatory_fees')">
                             {{ verificationLabel(fieldVerification(deal, 'mandatory_fees')) }}
                           </span>
                         </td>
@@ -351,13 +351,13 @@
                         <td>
                           @if (deal.rating !== null) {
                             <span>{{ deal.rating }} / 5</span>
-                            <small>{{ verificationLabel(fieldVerification(deal, 'rating')) }}</small>
+                            <small [title]="fieldEvidenceSummary(deal, 'rating')">{{ verificationLabel(fieldVerification(deal, 'rating')) }}</small>
                           } @else {
                             Not available
                           }
                           @if (deal.review_count !== null) {
                             <span>{{ deal.review_count }} reviews</span>
-                            <small>{{ verificationLabel(fieldVerification(deal, 'review_count')) }}</small>
+                            <small [title]="fieldEvidenceSummary(deal, 'review_count')">{{ verificationLabel(fieldVerification(deal, 'review_count')) }}</small>
                           }
                           @if (deal.value_score !== null) {
                             <small>Value score: {{ deal.value_score }}</small>
@@ -365,7 +365,7 @@
                         </td>
                         <td>
                           <strong>{{ deal.availability_status }}</strong>
-                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'availability_status') === 'verified'">
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'availability_status') === 'verified'" [title]="fieldEvidenceSummary(deal, 'availability_status')">
                             {{ verificationLabel(fieldVerification(deal, 'availability_status')) }}
                           </span>
                           @if (deal.availability_notes) {
