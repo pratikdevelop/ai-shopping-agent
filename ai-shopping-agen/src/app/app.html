@@ -210,11 +210,11 @@
                   <span class="step-label">STRUCTURED RESEARCH ROWS</span>
                   <h3 id="candidate-results-title">Retailer candidates</h3>
                 </div>
-                <span class="candidate-status">Unverified</span>
+                <span class="candidate-status">Field-level evidence</span>
               </div>
               <p class="candidate-disclaimer">
-                These values were parsed from the agent report. They have not been matched field-by-field
-                to retailer page evidence, so they are not confirmed prices, stock or offers.
+                Each field is labelled with its own evidence status. A retailer page being read does not
+                automatically verify every value; only fields supported by explicit page evidence are marked verified.
               </p>
               <div class="candidate-table-wrap">
                 <table class="candidate-table">
@@ -223,11 +223,11 @@
                     <tr>
                       <th scope="col">Retailer / seller</th>
                       <th scope="col">Product / variant</th>
-                      <th scope="col">Reported listed price</th>
-                      <th scope="col">Reported shipping / fees</th>
-                      <th scope="col">Reported discounts / offers</th>
-                      <th scope="col">Payable price</th>
-                      <th scope="col">Reported rating / reviews</th>
+                      <th scope="col">Listed price</th>
+                      <th scope="col">Shipping / fees</th>
+                      <th scope="col">Discounts / offers</th>
+                      <th scope="col">Standard payable price</th>
+                      <th scope="col">Rating / reviews</th>
                       <th scope="col">Availability</th>
                       <th scope="col">Source</th>
                     </tr>
@@ -237,59 +237,145 @@
                       <tr>
                         <td>
                           <strong>{{ deal.retailer_name }}</strong>
-                          @if (deal.seller_name) { <small>Seller: {{ deal.seller_name }}</small> }
+                          @if (deal.seller_name) {
+                            <small>Seller: {{ deal.seller_name }}</small>
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'seller_name') === 'verified'">
+                              {{ verificationLabel(fieldVerification(deal, 'seller_name')) }}
+                            </span>
+                          } @else {
+                            <small>Seller not available</small>
+                          }
                         </td>
-                        <td>{{ deal.product_identity.canonical_name }}</td>
+                        <td>
+                          <strong>{{ deal.product_identity.canonical_name }}</strong>
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'product_name') === 'verified'">
+                            Product: {{ verificationLabel(fieldVerification(deal, 'product_name')) }}
+                          </span>
+                          @if (deal.product_identity.model_number) {
+                            <small>Model: {{ deal.product_identity.model_number }}</small>
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'model_number') === 'verified'">
+                              {{ verificationLabel(fieldVerification(deal, 'model_number')) }}
+                            </span>
+                          }
+                          @if (deal.product_identity.variant_attributes['ram']) {
+                            <small>RAM: {{ deal.product_identity.variant_attributes['ram'] }}</small>
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'ram') === 'verified'">
+                              {{ verificationLabel(fieldVerification(deal, 'ram')) }}
+                            </span>
+                          }
+                          @if (deal.product_identity.variant_attributes['storage']) {
+                            <small>Storage: {{ deal.product_identity.variant_attributes['storage'] }}</small>
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'storage') === 'verified'">
+                              {{ verificationLabel(fieldVerification(deal, 'storage')) }}
+                            </span>
+                          }
+                          @if (deal.product_identity.variant_attributes['processor']) {
+                            <small>Processor: {{ deal.product_identity.variant_attributes['processor'] }}</small>
+                            <span class="field-evidence" [class.verified]="fieldVerification(deal, 'processor') === 'verified'">
+                              {{ verificationLabel(fieldVerification(deal, 'processor')) }}
+                            </span>
+                          }
+                          @if (deal.product_identity.match_notes) {
+                            <small class="match-note">{{ deal.product_identity.match_notes }}</small>
+                          }
+                        </td>
                         <td>
                           @if (deal.listed_price !== null) {
-                            {{ deal.currency }} {{ deal.listed_price }}
+                            <strong>
+                              @if (fieldVerification(deal, 'listed_price') === 'verified') {
+                                {{ deal.currency }} {{ deal.listed_price }}
+                              } @else {
+                                Reported: {{ deal.currency }} {{ deal.listed_price }}
+                              }
+                            </strong>
                           } @else {
-                            Not verified
+                            <strong>Not available</strong>
                           }
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'listed_price') === 'verified'">
+                            {{ verificationLabel(fieldVerification(deal, 'listed_price')) }}
+                          </span>
                         </td>
                         <td>
                           <span>
                             Shipping:
-                            @if (deal.shipping_cost !== null) { {{ deal.currency }} {{ deal.shipping_cost }} }
-                            @else { Not verified }
+                            @if (deal.shipping_cost !== null) {
+                              {{ deal.currency }} {{ deal.shipping_cost }}
+                            } @else {
+                              Not available
+                            }
+                          </span>
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'shipping_cost') === 'verified'">
+                            {{ verificationLabel(fieldVerification(deal, 'shipping_cost')) }}
                           </span>
                           <small>
                             Fees:
-                            @if (deal.mandatory_fees !== null) { {{ deal.currency }} {{ deal.mandatory_fees }} }
-                            @else { Not verified }
+                            @if (deal.mandatory_fees !== null) {
+                              {{ deal.currency }} {{ deal.mandatory_fees }}
+                            } @else {
+                              Not available
+                            }
                           </small>
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'mandatory_fees') === 'verified'">
+                            {{ verificationLabel(fieldVerification(deal, 'mandatory_fees')) }}
+                          </span>
                         </td>
                         <td>
-                          @if (deal.unverified_discount_notes) {
+                          @if (deal.verified_unconditional_discount !== null) {
+                            <strong>{{ deal.currency }} {{ deal.verified_unconditional_discount }}</strong>
+                            <span class="field-evidence verified">Verified unconditional discount</span>
+                          } @else if (deal.unverified_discount_notes) {
                             <span>Reported discount: {{ deal.unverified_discount_notes }}</span>
                             <small>Not verified</small>
                           }
                           @for (offer of deal.offers; track offer.description) {
                             <span>{{ offer.description }}</span>
-                            <small>Not verified</small>
+                            <small>{{ verificationLabel(offer.verification_status) }}</small>
                           }
-                          @if (!deal.unverified_discount_notes && !deal.offers.length) {
-                            Not verified
+                          @if (
+                            deal.verified_unconditional_discount === null &&
+                            !deal.unverified_discount_notes &&
+                            !deal.offers.length
+                          ) {
+                            Not available
                           }
                         </td>
-                        <td><strong>Not calculated</strong><small>Verified evidence required</small></td>
                         <td>
-                          @if (deal.rating !== null && deal.review_count !== null) {
-                            {{ deal.rating }} / 5 · {{ deal.review_count }} reviews
+                          @if (deal.standard_payable_price !== null) {
+                            <strong>{{ deal.currency }} {{ deal.standard_payable_price }}</strong>
+                            <span class="field-evidence verified">Calculated from verified inputs</span>
                           } @else {
-                            Not verified
+                            <strong>Not calculated</strong>
+                            <small>Required price components still need verification</small>
+                          }
+                        </td>
+                        <td>
+                          @if (deal.rating !== null) {
+                            <span>{{ deal.rating }} / 5</span>
+                            <small>{{ verificationLabel(fieldVerification(deal, 'rating')) }}</small>
+                          } @else {
+                            Not available
+                          }
+                          @if (deal.review_count !== null) {
+                            <span>{{ deal.review_count }} reviews</span>
+                            <small>{{ verificationLabel(fieldVerification(deal, 'review_count')) }}</small>
+                          }
+                          @if (deal.value_score !== null) {
+                            <small>Value score: {{ deal.value_score }}</small>
                           }
                         </td>
                         <td>
                           <strong>{{ deal.availability_status }}</strong>
+                          <span class="field-evidence" [class.verified]="fieldVerification(deal, 'availability_status') === 'verified'">
+                            {{ verificationLabel(fieldVerification(deal, 'availability_status')) }}
+                          </span>
                           @if (deal.availability_notes) {
-                            <small>Agent report: {{ deal.availability_notes }}</small>
+                            <small>Reported: {{ deal.availability_notes }}</small>
                           }
                         </td>
                         <td>
                           @if (deal.product_url) {
                             <a [href]="deal.product_url" target="_blank" rel="noopener noreferrer">Open page</a>
-                            <small>Not verified</small>
+                            <small>{{ hasPageReadEvidence(deal) ? 'Product page inspected' : 'Link not independently inspected' }}</small>
                           } @else {
                             No direct link
                           }
