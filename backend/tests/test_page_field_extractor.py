@@ -148,7 +148,12 @@ Availability: In stock
     assert "ram" in verified[0].field_supported
     assert "storage" in verified[0].field_supported
     assert result.standard_payable_price is None
-    assert result.value_score is None
+    expected_value_score = (
+        (Decimal("4.3") / Decimal("5"))
+        * Decimal(1235).ln()
+        / Decimal(10).ln()
+    ).quantize(Decimal("0.000001"))
+    assert result.value_score == expected_value_score
     assert warnings == []
 
 
