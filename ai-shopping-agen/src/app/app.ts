@@ -116,6 +116,22 @@ export class App {
     }
   }
 
+  protected fieldEvidenceSummary(deal: ShoppingDeal, fieldName: string): string {
+    const evidence = deal.source_evidence.filter((source) =>
+      source.field_supported.includes(fieldName),
+    );
+    if (!evidence.length) {
+      return 'No field-specific source evidence has been recorded.';
+    }
+
+    return evidence
+      .map(
+        (source) =>
+          `${source.source_name} · ${source.checked_at} · ${source.url}\n${source.evidence_summary}`,
+      )
+      .join('\n\n');
+  }
+
   protected hasPageReadEvidence(deal: ShoppingDeal): boolean {
     return deal.source_evidence.some(
       (source) =>
