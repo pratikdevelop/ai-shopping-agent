@@ -492,13 +492,11 @@ Research date: {research_date}
                         "type": "tool",
                         "name": "read_url_content",
                         "tool_call_id": "read-1",
-                        "content": (
-                            "Product title: Example Laptop 16GB RAM 512GB SSD\\n"
-                            "RAM: 16GB\\n"
-                            "Storage: 512GB SSD\\n"
-                            "Price: ₹57,990\\n"
-                            "Shipping: Free"
-                        ),
+                        "content": """Product title: Example Laptop 16GB RAM 512GB SSD
+RAM: 16GB
+Storage: 512GB SSD
+Price: ₹57,990
+Shipping: Free""",
                     },
                     {"type": "ai", "content": answer},
                 ]
