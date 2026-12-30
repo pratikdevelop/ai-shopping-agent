@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from backend.app.schemas.deals import (
     AvailabilityStatus,
+    OfferType,
     ProductIdentity,
     ShoppingDeal,
     SourceType,
@@ -263,3 +264,109 @@ def test_unmatched_page_url_cannot_update_a_deal() -> None:
     assert updated[0].source_evidence == []
     assert field_count == 0
     assert warnings == []
+
+
+
+def test_extracts_explicit_mandatory_fees_and_unconditional_discount_only() -> None:
+    values, _ = extract_product_page_fields(
+        """
+Mandatory fees: ₹99
+Unconditional discount: ₹1,000
+Discount: ₹5,000
+"""
+    )
+
+    assert values["mandatory_fees"] == Decimal("99")
+    assert values["verified_unconditional_discount"] == Decimal("1000")
+
+
+def test_generic_discount_is_not_treated_as_unconditional() -> None:
+    values, _ = extract_product_page_fields(
+        """
+Price: ₹57,990
+Discount: ₹5,000
+Sale price: ₹52,990
+Bank offer: Get ₹2,000 instant discount on eligible cards
+"""
+    )
+
+    assert "verified_unconditional_discount" not in values
+
+
+def test_applies_verified_price_components_and_surfaces_conditional_offers() -> None:
+    request = ProductSearchRequest(query="Laptop")
+    deal = ShoppingDeal(
+        product_identity=ProductIdentity(canonical_name="Candidate laptop"),
+        retailer_name="Retailer A",
+        product_url="https://retailer.example/laptop-123",
+        checked_at=CHECKED_AT,
+    )
+    content = """
+Product title: Example Laptop
+Price: ₹57,990
+Shipping: ₹100
+Mandatory fees: ₹99
+Unconditional discount: ₹1,000
+Bank offer: ₹2,000 instant discount on eligible HDFC cards
+Coupon: Apply SAVE500 at checkout for eligible users
+Cashback: 5% cashback for selected wallet users
+Exchange offer: Additional value subject to device inspection
+EMI: No-cost EMI on selected cards and tenures
+"""
+    updated, warnings, _ = apply_verified_page_fields(
+        [deal],
+        [{"url": "https://retailer.example/laptop-123", "content": content}],
+        request,
+        CHECKED_AT,
+    )
+
+    result = updated[0]
+    assert result.listed_price == Decimal("57990")
+    assert result.shipping_cost == Decimal("100")
+    assert result.mandatory_fees == Decimal("99")
+    assert result.verified_unconditional_discount == Decimal("1000")
+    assert result.standard_payable_price == Decimal("57189")
+    assert len(result.offers) == 5
+    assert {offer.offer_type for offer in result.offers} == {
+        OfferType.BANK_INSTANT_DISCOUNT,
+        OfferType.COUPON,
+        OfferType.CASHBACK,
+        OfferType.EXCHANGE,
+        OfferType.EMI,
+    }
+    assert all(offer.is_conditional for offer in result.offers)
+    assert all(offer.discount_amount is None for offer in result.offers)
+    assert all(offer.verification_status == VerificationStatus.VERIFIED for offer in result.offers)
+    assert all(offer.source_evidence for offer in result.offers)
+    assert warnings == []
+
+
+def test_payable_price_remains_unknown_when_required_fee_or_discount_is_missing() -> None:
+    request = ProductSearchRequest(query="Laptop")
+    deal = ShoppingDeal(
+        product_identity=ProductIdentity(canonical_name="Candidate laptop"),
+        retailer_name="Retailer A",
+        product_url="https://retailer.example/laptop-123",
+        checked_at=CHECKED_AT,
+    )
+    updated, _, _ = apply_verified_page_fields(
+        [deal],
+        [{
+            "url": "https://retailer.example/laptop-123",
+            "content": """
+Price: ₹57,990
+Shipping: Free
+Mandatory fees: ₹99
+Discount: ₹1,000
+""",
+        }],
+        request,
+        CHECKED_AT,
+    )
+
+    result = updated[0]
+    assert result.listed_price == Decimal("57990")
+    assert result.shipping_cost == Decimal("0")
+    assert result.mandatory_fees == Decimal("99")
+    assert result.verified_unconditional_discount is None
+    assert result.standard_payable_price is None

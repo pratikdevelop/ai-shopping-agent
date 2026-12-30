@@ -13,6 +13,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from backend.app.schemas.deals import (
     AvailabilityStatus,
+    Offer,
+    OfferType,
     ShoppingDeal,
     SourceEvidence,
     SourceType,
@@ -66,6 +68,17 @@ _LABELS: dict[str, tuple[str, ...]] = {
         "delivery fee",
         "shipping",
     ),
+    "mandatory_fees": (
+        "mandatory fees",
+        "mandatory charges",
+        "required fees",
+        "required charges",
+    ),
+    "verified_unconditional_discount": (
+        "unconditional discount",
+        "unconditional sale discount",
+        "guaranteed unconditional discount",
+    ),
     "seller_name": (
         "sold by",
         "seller name",
@@ -95,8 +108,9 @@ def _clean_line(line: str) -> str:
     return re.sub(r"[*_`]", "", line).strip()
 
 
-def _labelled_value(content: str, field_name: str) -> tuple[str, str] | None:
-    labels = _LABELS[field_name]
+def _labelled_value_for_labels(
+    content: str, labels: tuple[str, ...]
+) -> tuple[str, str] | None:
     label_pattern = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
     pattern = re.compile(
         rf"^\s*(?:[-•]\s*)?(?:{label_pattern})\s*[:：]\s*(.*?)\s*$",
@@ -111,6 +125,34 @@ def _labelled_value(content: str, field_name: str) -> tuple[str, str] | None:
                 return value, line[:500]
     return None
 
+
+def _labelled_value(content: str, field_name: str) -> tuple[str, str] | None:
+    return _labelled_value_for_labels(content, _LABELS[field_name])
+
+
+_OFFER_LABELS: tuple[tuple[OfferType, tuple[str, ...]], ...] = (
+    (OfferType.BANK_INSTANT_DISCOUNT, ("bank offer", "bank discount", "bank instant discount")),
+    (OfferType.COUPON, ("coupon offer", "coupon")),
+    (OfferType.CASHBACK, ("cashback offer", "cashback")),
+    (OfferType.EXCHANGE, ("exchange offer", "exchange")),
+    (OfferType.EMI, ("emi offer", "emi")),
+    (OfferType.WALLET, ("wallet offer", "wallet discount")),
+    (OfferType.SALE, ("sale offer",)),
+)
+
+
+def _extract_conditional_offers(content: str) -> list[tuple[OfferType, str, str]]:
+    offers: list[tuple[OfferType, str, str]] = []
+    for raw_line in content.splitlines():
+        line = _clean_line(raw_line)
+        for offer_type, labels in _OFFER_LABELS:
+            found = _labelled_value_for_labels(line, labels)
+            if found:
+                description, excerpt = found
+                if 2 <= len(description) <= 1000:
+                    offers.append((offer_type, description, excerpt))
+                break
+    return offers
 
 def _parse_capacity(value: str) -> str | None:
     match = re.search(r"(?<!\d)(\d+(?:\.\d+)?)\s*(GB|TB)\b", value, re.IGNORECASE)
@@ -215,6 +257,8 @@ def extract_product_page_fields(content: str) -> tuple[dict[str, Any], dict[str,
             parsed = _parse_money(raw_value)
         elif field_name == "shipping_cost":
             parsed = _parse_shipping(raw_value)
+        elif field_name in {"mandatory_fees", "verified_unconditional_discount"}:
+            parsed = _parse_money(raw_value)
         elif field_name == "rating":
             parsed = _parse_rating(raw_value)
         elif field_name == "review_count":
@@ -313,7 +357,8 @@ def apply_verified_page_fields(
             continue
 
         values, excerpts = extract_product_page_fields(content)
-        if not values:
+        conditional_offers = _extract_conditional_offers(content)
+        if not values and not conditional_offers:
             warnings.append(
                 f"Page content for {deal.retailer_name} was read, but no supported labelled product fields were extracted."
             )
@@ -358,6 +403,8 @@ def apply_verified_page_fields(
             ("processor", "processor"),
             ("listed_price", "listed_price"),
             ("shipping_cost", "shipping_cost"),
+            ("mandatory_fees", "mandatory_fees"),
+            ("verified_unconditional_discount", "verified_unconditional_discount"),
             ("seller_name", "seller_name"),
             ("rating", "rating"),
             ("review_count", "review_count"),
@@ -387,6 +434,32 @@ def apply_verified_page_fields(
             warnings.append(f"{deal.retailer_name}: {note.lower()}.")
 
         payload["product_identity"] = identity_payload
+        if conditional_offers:
+            existing = list(payload.get("offers") or [])
+            offer_evidence = SourceEvidence(
+                source_name=deal.retailer_name,
+                source_type=SourceType.RETAILER_PRODUCT_PAGE,
+                url=normalized_url,
+                checked_at=checked_at,
+                field_supported=["offer_description"],
+                evidence_summary=(
+                    "Offer description explicitly labelled on the successfully read retailer product page. "
+                    + " | ".join(excerpt for _, _, excerpt in conditional_offers)
+                )[:2000],
+                verification_status=VerificationStatus.VERIFIED,
+            )
+            for offer_type, description, _ in conditional_offers:
+                existing.append(
+                    Offer(
+                        offer_type=offer_type,
+                        description=description,
+                        is_conditional=True,
+                        verification_status=VerificationStatus.VERIFIED,
+                        source_evidence=[offer_evidence],
+                    ).model_dump(mode="python")
+                )
+            payload["offers"] = existing
+
         if field_supported:
             summary_parts = [
                 f"{name}: {excerpts[name]}"
